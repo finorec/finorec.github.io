@@ -1817,11 +1817,20 @@ async function importFilius(buf) {
       if (!type) { warn.push(typTxt || cls); continue; }
       // position (centre de l'icône)
       let x = 0, y = 0, w = 85, hh = 115;
+	  
       const rect = label.querySelector('[property="bounds"] > object');
-      if (rect) for (const f of rect.querySelectorAll('void[method="getField"]')) {
-        const nm = (f.querySelector('string') || {}).textContent, val = +((f.querySelector('int') || {}).textContent || 0);
-        if (nm === 'x') x = val; else if (nm === 'y') y = val; else if (nm === 'width') w = val; else if (nm === 'height') hh = val;
+      if (rect) {
+        const fields = rect.querySelectorAll('void[method="getField"]');
+        if (fields.length) for (const f of fields) {
+          const nm = (f.querySelector('string') || {}).textContent, val = +((f.querySelector('int') || {}).textContent || 0);
+          if (nm === 'x') x = val; else if (nm === 'y') y = val; else if (nm === 'width') w = val; else if (nm === 'height') hh = val;
+        } else {
+          const ints = [...rect.children].filter(c => c.tagName === 'int').map(c => +c.textContent || 0);
+          if (ints.length >= 2) { x = ints[0]; y = ints[1]; }
+          if (ints.length >= 4) { w = ints[2]; hh = ints[3]; }
+        }
       }
+	  
       const tip = str(label, 'toolTipText');
       const re = /(\d+\.\d+\.\d+\.\d+)\s*\/\s*(\d+\.\d+\.\d+\.\d+)\s*\(([0-9A-Fa-f:]{17})\)/g;
       const nics = []; let m; while ((m = re.exec(tip))) nics.push({ ip: m[1], mask: m[2], mac: m[3].toUpperCase() });
@@ -1836,6 +1845,18 @@ async function importFilius(buf) {
         if (isHost(d) || type === 'router' || type === 'homerouter') { d.gw = gw; if ('dns' in d) d.dns = dns; }
         if (isHost(d)) d.apps = ['cmd', 'files', 'editor'];
       }
+      if ('auto' in d) {
+        const sw = prop(node, 'systemSoftware'), ar = sw && sw.querySelector('[property="autoRouting"] > boolean');
+        if (ar && ar.textContent === 'true') d.auto = true;
+      }
+      if (Array.isArray(d.routes)) {
+        const rt = prop(node, 'routes');
+        if (rt) for (const v of kids(rt)) {
+          const g = nm => { const p = prop(v, nm), s = p && p.querySelector('string'); return s ? s.textContent : ''; };
+          const r = { dest: g('dest'), mask: g('mask'), gw: g('gw'), via: g('via') };
+          if (r.dest || r.mask || r.gw || r.via) d.routes.push(r);
+        }
+      }	  
       if (type === 'switch') { const ss = node.querySelector('[property="SSID"] string'); if (ss) d.ssid = ss.textContent; }
       byId[it.getAttribute('id')] = d;
     }
@@ -1931,10 +1952,23 @@ function filiusXml() {
         x += '        <void property="mac"><string>' + esc(i.mac) + '</string></void>\n        <void id="' + portId[d.id + ':' + k] + '" property="port"/>\n       </void>\n';
       });
       x += '      </void>\n';
-      if (d.gw || d.dns) {
+      if (d.gw || d.dns || d.auto) {
         x += '      <void property="systemSoftware">\n';
         if (d.gw) x += '       <void property="standardGateway"><string>' + esc(d.gw) + '</string></void>\n';
         if (d.dns) x += '       <void property="dnsServer"><string>' + esc(d.dns) + '</string></void>\n';
+		if (d.auto) x += ' <void property="autoRouting"><boolean>true</boolean></void>\n';
+        x += '      </void>\n';
+      }
+      if (d.routes && d.routes.length) {
+        x += '      <void property="routes">\n';
+        for (const r of d.routes) {
+          x += '       <void>\n';
+          x += '        <void property="dest"><string>' + esc(r.dest) + '</string></void>\n';
+          x += '        <void property="mask"><string>' + esc(r.mask) + '</string></void>\n';
+          x += '        <void property="gw"><string>' + esc(r.gw) + '</string></void>\n';
+          x += '        <void property="via"><string>' + esc(r.via) + '</string></void>\n';
+          x += '       </void>\n';
+        }
         x += '      </void>\n';
       }
     } else {

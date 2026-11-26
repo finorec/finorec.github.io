@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventaire Labo de Physique-Chimie</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20rx='5'%20fill='%230f766e'/%3E%3Cpath%20d='M9.5%205h5'%20stroke='white'%20stroke-width='1.7'%20stroke-linecap='round'/%3E%3Cpath%20d='M10%205v5.8l-4.8%209.2A1.7%201.7%200%200%200%206.7%2022.2h10.6a1.7%201.7%200%200%200%201.5-2.2L14%2010.8V5'%20fill='none'%20stroke='white'%20stroke-width='1.7'%20stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --accent:#0f766e; --accent-2:#115e59; --bg:#f1f5f9; --card:#ffffff;
+    --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --danger:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  .topbar{flex:none;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--card);}
+  .topbar h1{font-size:1.35rem;margin:0;}
+  .subtitle{margin:2px 0 0;color:var(--muted);font-size:.9rem;}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;}
+  .btn{border:1px solid var(--border);background:var(--card);color:var(--text);padding:9px 14px;border-radius:9px;font-size:.92rem;cursor:pointer;transition:.15s;}
+  .btn:hover{border-color:var(--accent);color:var(--accent);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .btn.primary:hover{background:var(--accent-2);color:#fff;}
+  .btn.ghost{color:var(--muted);}
+  .btn.small{padding:5px 10px;font-size:.85rem;border-radius:7px;}
+  .btn.small.del{color:var(--danger);}
+  .btn.small.del:hover{border-color:var(--danger);color:#b91c1c;background:#fef2f2;}
+  .warn{flex:none;margin:12px 24px 0;padding:10px 14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:9px;font-size:.88rem;color:#92400e;}
+  .panel{flex:1;min-height:0;display:flex;flex-direction:column;margin:14px 24px 16px;}
+  .stats{flex:none;display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:.9rem;margin-bottom:10px;padding:0 2px;}
+  .tablewrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto;flex:1;min-height:0;}
+  table{border-collapse:collapse;width:100%;font-size:.92rem;}
+  thead th{position:sticky;top:0;background:#f8fafc;z-index:2;}
+  tr.head-row th{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;}
+  tr.head-row th:hover{color:var(--accent);}
+  tr.filter-row th{padding:6px 8px;border-bottom:1px solid var(--border);background:#f8fafc;}
+  tr.filter-row input{width:100%;border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:.85rem;}
+  tr.filter-row input:focus{outline:2px solid #99f6e4;border-color:var(--accent);}
+  th.colq{text-align:left;}
+  td,th{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top;}
+  tbody tr:hover{background:#f0fdfa;}
+  td.q{font-variant-numeric:tabular-nums;white-space:nowrap;}
+  td.com{color:var(--muted);font-style:italic;}
+  td.act{text-align:right;white-space:nowrap;}
+  td.empty{padding:28px;text-align:center;color:var(--muted);font-style:italic;}
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;}
+  .overlay[hidden]{display:none;}
+  .modal{background:var(--card);border-radius:14px;padding:20px 22px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+  .modal h2{margin:0 0 14px;font-size:1.1rem;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field.full{grid-column:1 / -1;}
+  .field label{font-size:.82rem;color:var(--muted);font-weight:600;}
+  .field input{border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:.95rem;}
+  .field input:focus{outline:2px solid #99f6e4;border-color:var(--accent);}
+  .modalfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text);color:#fff;padding:10px 18px;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90vw;}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .modaltext{margin:0 0 12px;color:var(--muted);font-size:.92rem;}
+  .dropzone{border:2px dashed #94a3b8;border-radius:12px;padding:28px 16px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s;background:#f8fafc;}
+  .dropzone:hover,.dropzone.drag{border-color:var(--accent);background:#f0fdfa;color:var(--accent);}
+  .dropzone .dz-icon{font-size:1.7rem;display:block;margin-bottom:8px;}
+  .dropzone strong{color:var(--text);}
+  #welcome .modalfoot{justify-content:space-between;}
+  .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none;}
+  .btn .icon{margin-right:6px;}
+  .btn.small .icon{width:15px;height:15px;margin-right:0;vertical-align:-2px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .logo{width:42px;height:42px;flex:none;border-radius:11px;background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(15,118,110,.3);}
+  .logo .icon{width:24px;height:24px;margin-right:0;vertical-align:0;}
+  .dropzone .dz-icon .icon{width:34px;height:34px;margin-right:0;vertical-align:0;stroke-width:1.7;}
+  .field select{border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:.95rem;background:var(--card);width:100%;}
+  .print-radio{display:flex;flex-direction:column;gap:10px;margin:12px 0 14px;}
+  .print-radio label{display:flex;gap:8px;align-items:center;font-size:.95rem;cursor:pointer;}
+  .print-radio .icon{color:var(--accent);}
+  #printArea{display:none;}
+  @media print{
+    body.printing > :not(#printArea){display:none !important;}
+    body.printing #printArea{display:block !important;}
+    body{background:#fff;}
+    .print-title{font-size:16pt;margin:0 0 4px;}
+    .print-meta{color:#444;font-size:9.5pt;margin:0 0 12px;}
+    .print-sec h2{font-size:12pt;margin:16px 0 6px;}
+    .print-table{width:100%;border-collapse:collapse;font-size:10pt;}
+    .print-table th,.print-table td{border:1px solid #888;padding:4px 6px;text-align:left;}
+    .print-table th{background:#eee;}
+    .print-table tr{page-break-inside:avoid;}
+  }
+  @page{size:A4;margin:1.4cm;}
+  @media (max-width:720px){ .panel{margin:10px 10px 12px;} .topbar{padding:12px;} .grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<!-- Sprite d'icônes SVG -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3h5"/><path d="M10 3v6.3l-5.1 9.8A1.9 1.9 0 0 0 6.6 22h10.8a1.9 1.9 0 0 0 1.7-2.9L14 9.3V3"/><path d="M7.2 15.5h9.6"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="13" width="12" height="9"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+  <symbol id="i-cabs" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></symbol>
+  <symbol id="i-cab" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo"><svg class="icon"><use href="#i-flask"/></svg></span>
+    <h1>Inventaire du laboratoire de Physique-Chimie</h1>
+  </div>
+  <div class="actions">
+    <button id="btnAdd" class="btn primary"><svg class="icon"><use href="#i-add"/></svg>Ajouter</button>
+    <button id="btnImport" class="btn"><svg class="icon"><use href="#i-upload"/></svg>Charger un CSV</button>
+    <button id="btnExport" class="btn"><svg class="icon"><use href="#i-save"/></svg>Sauvegarder</button>
+    <button id="btnPrint" class="btn"><svg class="icon"><use href="#i-print"/></svg>Imprimer</button>
+    <button id="btnReset" class="btn ghost" title="Restaurer l'inventaire initial (exemple d'origine)"><svg class="icon"><use href="#i-rotate"/></svg>Réinitialiser</button>
+    <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+  </div>
+</header>
+
+<div id="storageWarn" class="warn" hidden>
+  La sauvegarde automatique n'est pas disponible dans cet aperçu : téléchargez la page et ouvrez-la dans votre navigateur pour que l'inventaire soit conservé d'une session à l'autre. Les fonctions d'ajout, de filtre, d'import et d'export restent utilisables.
+</div>
+
+<main class="panel">
+  <div class="stats">
+    <span id="statCount"></span>
+    <span id="statTotal"></span>
+  </div>
+  <div class="tablewrap">
+    <table id="table">
+      <thead>
+        <tr class="head-row">
+          <th data-sort="designation">Désignation <span class="arrow"></span></th>
+          <th data-sort="date_entree">Date entrée <span class="arrow"></span></th>
+          <th data-sort="quantite">Qté <span class="arrow"></span></th>
+          <th data-sort="commentaire">Commentaire <span class="arrow"></span></th>
+          <th data-sort="salle">Salle <span class="arrow"></span></th>
+          <th data-sort="armoire">Armoire <span class="arrow"></span></th>
+          <th></th>
+        </tr>
+        <tr class="filter-row">
+          <th><input data-filter="designation" placeholder="Filtrer…"></th>
+          <th><input data-filter="date_entree" placeholder="Filtrer…"></th>
+          <th><input data-filter="quantite" placeholder="ex. >5 ou 7"></th>
+          <th><input data-filter="commentaire" placeholder="Filtrer…"></th>
+          <th><input data-filter="salle" placeholder="Filtrer…"></th>
+          <th><input data-filter="armoire" placeholder="Filtrer…"></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <form class="modal" id="form">
+    <h2 id="modalTitle">Ajouter un élément</h2>
+    <div class="grid">
+      <div class="field full">
+        <label for="f-des">Désignation *</label>
+        <input id="f-des" name="designation" required placeholder="ex. Générateur 6/12 V">
+      </div>
+      <div class="field">
+        <label for="f-qte">Quantité</label>
+        <input id="f-qte" name="quantite" inputmode="decimal" placeholder="ex. 12">
+      </div>
+      <div class="field">
+        <label for="f-date">Date d'entrée</label>
+        <input id="f-date" name="date_entree" placeholder="ex. 2024-09-01">
+      </div>
+      <div class="field full">
+        <label for="f-com">Commentaire</label>
+        <input id="f-com" name="commentaire" placeholder="ex. 2 incomplètes, 1 en réparation…">
+      </div>
+      <div class="field">
+        <label for="f-salle">Salle</label>
+        <input id="f-salle" name="salle" placeholder="ex. 204">
+      </div>
+      <div class="field">
+        <label for="f-arm">Armoire / rangement</label>
+        <input id="f-arm" name="armoire" placeholder="ex. A1">
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button type="button" class="btn" id="btnCancel">Annuler</button>
+      <button type="submit" class="btn primary">Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="welcome" hidden>
+  <div class="modal">
+    <h2>Charger l'inventaire du laboratoire</h2>
+    <p class="modaltext">Sélectionnez le fichier CSV de votre inventaire pour commencer, ou utilisez l'inventaire d'exemple.</p>
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Charger un fichier CSV">
+      <span class="dz-icon"><svg class="icon"><use href="#i-upload"/></svg></span>
+      <strong>Cliquez ici ou déposez votre fichier CSV</strong>
+    </div>
+    <div class="modalfoot">
+      <button type="button" class="btn" id="btnWelcomeExample">Commencer avec l'exemple</button>
+      <button type="button" class="btn primary" id="btnWelcomeSaved" hidden></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="printOverlay" hidden>
+  <div class="modal">
+    <h2>Imprimer / Exporter en PDF</h2>
+    <p class="modaltext">Dans la boîte de dialogue d'impression du navigateur, choisissez l'imprimante ou « Enregistrer au format PDF ».</p>
+    <div class="print-radio" id="printScope">
+      <label><input type="radio" name="printScope" value="full" checked><svg class="icon"><use href="#i-list"/></svg>Inventaire complet (toutes les colonnes)</label>
+      <label><input type="radio" name="printScope" value="grouped"><svg class="icon"><use href="#i-cabs"/></svg>Inventaire par armoire (toutes les armoires)</label>
+      <label><input type="radio" name="printScope" value="one"><svg class="icon"><use href="#i-cab"/></svg>Une seule armoire</label>
+    </div>
+    <div class="field">
+      <label for="printArmoire">Armoire</label>
+      <select id="printArmoire"></select>
+    </div>
+    <div class="modalfoot">
+      <button type="button" class="btn" id="btnPrintCancel">Annuler</button>
+      <button type="button" class="btn primary" id="btnPrintGo"><svg class="icon"><use href="#i-print"/></svg>Imprimer</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<div class="overlay" id="confirmBox" hidden>
+  <div class="modal" style="width:min(440px,100%);">
+    <h2>Confirmation</h2>
+    <p class="modaltext" id="confirmMsg"></p>
+    <div class="modalfoot">
+      <button type="button" class="btn" id="confirmNo"><svg class="icon"><use href="#i-x"/></svg>Annuler</button>
+      <button type="button" class="btn primary" id="confirmYes"><svg class="icon"><use href="#i-check"/></svg>Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ---------- Inventaire initial (exemple embarqué, converti en UTF-8) ---------- */
+const EMBEDDED_CSV = `designation;date_entree;quantite;salle;armoire
+Lampe de bureau ;;12 (+1 chez Natalie pour réparation);;A1
+Carton avec différentes ampoules dont celles des lanternes;;1;;A1
+Variateurs;; 7;;A1
+Stroboscope digital;;2;;A1
+Stroboscopes Jeulin;;9;;A1
+Cuves;;9;;A1
+Demi cylindre;;8;;A1
+Rapporteur A3;;8;;A1
+Boite optique blanche;;12 + 2 incomplètes + 1 chez Natalie pour réparation;;A1
+Boites accessoires pour banc optique ;;8;;A1
+Générateur 6/12 V noir;;6;;A1
+Générateur marron ;;4;;A1
+Filtres de couleurs primaires/ secondaires;;8 complets / 1 incomplète;;A1
+Miroir ;;4;;A1
+Miroir sphérique convergent (? R);;17;;A1
+Générateur 6/12V blanc;;8;;A1
+Balle de ping-pong + boites oeufs;;;;A1
+Vibreurs de melde;;9;;A2
+Fil de pêche pour vibreur de melde;;;;A2
+Flutes à bec;;4;;A2
+Tuyaux plastique ;;6 petits + 5 grands;;A2
+Ecouteurs ;;8;;A2
+Vibreurs de melde (ancien) ;;3;;A2
+Diapason ;;28;;A2
+Support en bois pour diapason ;;14;;A2
+Marteau ;;10;;A2
+Sonomètre à corde ;;8;;A2
+Sonomètres digital ;;10;;A2
+Capuchons sonomètre ;;6;;A2
+Accessoires en bois sonomètre;;15;;A2
+Boite corde à guitare ;;1;;A2
+Emetteurs ultrasons;;21;;A2
+Récepteurs ultrasons;;31;;A2
+Matériaux banc d’essai acoustique ;; 3 incomplets;;A2
+Banc acoustique ;;8;;A2`;
+
+const COLUMNS = ["designation","date_entree","quantite","commentaire","salle","armoire"];
+const STORAGE_KEY = "inventaireLaboPhyChimie.v1";
+const EMPTY_ITEM = () => ({ id:"", designation:"", date_entree:"", quantite:"", commentaire:"", salle:"", armoire:"" });
+
+/* ---------- Utilitaires ---------- */
+const $ = sel => document.querySelector(sel);
+const norm = s => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+let uidSeq = 0;
+const uid = () => "it" + Date.now().toString(36) + (uidSeq++).toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+
+function toast(msg){
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+/* ---------- Confirmation intégrée (les confirm() natifs sont bloqués dans certains aperçus) ---------- */
+let confirmResolver = null;
+function jsConfirm(msg){
+  $("#confirmMsg").textContent = msg;
+  $("#confirmBox").hidden = false;
+  return new Promise(resolve => { confirmResolver = resolve; });
+}
+function settleConfirm(val){
+  $("#confirmBox").hidden = true;
+  if (confirmResolver){ const r = confirmResolver; confirmResolver = null; r(val); }
+}
+$("#confirmYes").addEventListener("click", () => settleConfirm(true));
+$("#confirmNo").addEventListener("click", () => settleConfirm(false));
+
+/* ---------- Analyse CSV ---------- */
+function detectDelimiter(line){
+  const counts = { ";": (line.match(/;/g) || []).length, ",": (line.match(/,/g) || []).length, "\t": (line.match(/\t/g) || []).length };
+  return Object.keys(counts).reduce((a, b) => counts[a] >= counts[b] ? a : b);
+}
+
+function parseCSV(text){
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const delim = detectDelimiter(firstLine);
+  const rows = [];
+  let row = [], cur = "", inQ = false;
+  for (let i = 0; i < text.length; i++){
+    const ch = text[i];
+    if (inQ){
+      if (ch === '"'){ if (text[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+      else cur += ch;
+    } else if (ch === '"'){ inQ = true; }
+    else if (ch === delim){ row.push(cur); cur = ""; }
+    else if (ch === "\n" || ch === "\r"){
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = "";
+      if (row.some(c => c !== "")) rows.push(row);
+      row = [];
+    } else cur += ch;
+  }
+  row.push(cur);
+  if (row.some(c => c !== "")) rows.push(row);
+  return rows;
+}
+
+/* Quantité texte -> {nombre, commentaire}. Si la quantité n'est pas un nombre pur,
+   le premier nombre devient la quantité et le texte intégral part en commentaire
+   (ex. « 12 (+1 en réparation) » -> 12 et le texte en commentaire). */
+function parseQty(rawQte, rawCom){
+  const com = (rawCom || "").trim();
+  let t = (rawQte || "").trim().replace(/\u00A0/g, " ");
+  const compact = t.replace(/\s+/g, "").replace(",", ".");
+  if (/^\d+(\.\d+)?$/.test(compact)) return { qte: compact, com };
+  const m = compact.match(/(\d+(?:\.\d+)?)/);
+  return { qte: m ? m[1] : "", com: com || t };
+}
+
+function mapHeaders(cells){
+  const idx = {};
+  const KNOWN = { designation:["design","materiel","objet","article"], date_entree:["dateentre","date","achat","entree"], quantite:["quantite","qte","quant","nombre"], commentaire:["commentaire","comment","remarque","note"], salle:["salle","local"], armoire:["armoire","placard","etagere","casier","rang"] };
+  cells.forEach((cell, myMapIdx) => {
+    const h = norm(cell);
+    for (const [key, words] of Object.entries(KNOWN)){
+      if (idx[key] === undefined && words.some(w => h === w || (w.length > 3 && h.startsWith(w)))) idx[key] = myMapIdx;
+    }
+  });
+  return idx;
+}
+
+function rowsToItems(rows){
+  let startIdx = 0, idx = null;
+  if (rows.length){
+    const candidate = mapHeaders(rows[0]);
+    if (candidate.designation !== undefined){ idx = candidate; startIdx = 1; }
+  }
+  /* Ordre des colonnes attendu quand le fichier n'a pas de ligne d'en-têtes
+     (même ordre que le fichier d'origine) ; le champ commentaire est en 6e. */
+  const POSITIONAL = ["designation","date_entree","quantite","salle","armoire","commentaire"];
+  const items = [];
+  for (let r = startIdx; r < rows.length; r++){
+    const row = rows[r];
+    const get = key => (idx && idx[key] !== undefined ? (row[idx[key]] || "").trim() : (POSITIONAL.indexOf(key) < row.length ? (row[POSITIONAL.indexOf(key)] || "").trim() : ""));
+    const { qte, com } = parseQty(get("quantite"), get("commentaire"));
+    const item = EMPTY_ITEM();
+    item.id = uid();
+    item.designation = get("designation");
+    item.date_entree = get("date_entree");
+    item.quantite = qte;
+    item.commentaire = com;
+    item.salle = get("salle");
+    item.armoire = get("armoire");
+    if (item.designation || item.quantite || item.commentaire || item.salle || item.armoire) items.push(item);
+  }
+  return items;
+}
+
+/* ---------- État ---------- */
+let items = [];
+let sort = { key: null, dir: 1 };
+const filters = { designation:"", date_entree:"", quantite:"", commentaire:"", salle:"", armoire:"" };
+
+const storageOK = (() => {
+  try { localStorage.setItem("__t", "1"); localStorage.removeItem("__t"); return true; }
+  catch (e){ return false; }
+})();
+
+function persist(){
+  if (!storageOK) return;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e){ /* quota dépassé : ignorer */ }
+}
+
+function loadStored(){
+  if (!storageOK) return false;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data)) return false;
+    items = data.map(o => Object.assign(EMPTY_ITEM(), o, { id: o.id || uid() }));
+    return true;
+  } catch (e){ return false; }
+}
+
+/* ---------- Filtres & tri ---------- */
+function qteFilterMatch(value, f){
+  const fTrim = f.trim();
+  if (!fTrim) return true;
+  const low = fTrim.toLowerCase();
+  if (low === "vide" || low === "sans" || low === "-") return value === "";
+  const om = fTrim.match(/^(>=|<=|>|<|=)\s*(\d+(?:[.,]\d+)?)/);
+  if (om){
+    const target = parseFloat(om[2].replace(",", "."));
+    const v = parseFloat(value);
+    if (isNaN(v)) return false;
+    switch (om[1]){
+      case ">": return v > target;
+      case "<": return v < target;
+      case ">=": return v >= target;
+      case "<=": return v <= target;
+      default: return v === target;
+    }
+  }
+  return String(value).toLowerCase().includes(low);
+}
+
+function visibleItems(){
+  return items.filter(it => {
+    for (const key of COLUMNS){
+      const f = filters[key];
+      if (!f) continue;
+      if (key === "quantite"){ if (!qteFilterMatch(it.quantite, f)) return false; }
+      else if (!String(it[key]).toLowerCase().includes(f.toLowerCase())) return false;
+    }
+    return true;
+  });
+}
+
+function applySort(list){
+  const { key, dir } = sort;
+  if (!key) return list;
+  return list.slice().sort((a, b) => {
+    let r;
+    if (key === "quantite"){
+      const va = parseFloat(a.quantite), vb = parseFloat(b.quantite);
+      const na = isNaN(va), nb = isNaN(vb);
+      r = na && nb ? 0 : na ? 1 : nb ? -1 : va - vb;
+      if (r === 0) r = String(a.quantite).localeCompare(String(b.quantite), "fr");
+    } else {
+      r = String(a[key]).localeCompare(String(b[key]), "fr", { numeric: true, sensitivity: "base" });
+    }
+    return r * dir;
+  });
+}
+
+/* ---------- Rendu ---------- */
+function render(){
+  const list = applySort(visibleItems());
+  const tbody = $("#tbody");
+  if (!list.length){
+    tbody.innerHTML = `<tr><td class="empty" colspan="7">${items.length ? "Aucun élément ne correspond aux filtres." : "Inventaire vide : ajoutez un élément ou chargez un fichier CSV."}</td></tr>`;
+  } else {
+    tbody.innerHTML = list.map(it => `
+      <tr>
+        <td>${escHtml(it.designation) || "·"}</td>
+        <td>${escHtml(it.date_entree)}</td>
+        <td class="q">${escHtml(it.quantite) || "·"}</td>
+        <td class="com">${escHtml(it.commentaire)}</td>
+        <td>${escHtml(it.salle)}</td>
+        <td>${escHtml(it.armoire)}</td>
+        <td class="act">
+          <button class="btn small" data-edit="${it.id}" title="Modifier"><svg class="icon"><use href="#i-edit"/></svg></button>
+          <button class="btn small del" data-del="${it.id}" title="Supprimer"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </td>
+      </tr>`).join("");
+  }
+  $("#statCount").textContent = `${list.length} élément${list.length > 1 ? "s" : ""} affiché${list.length > 1 ? "s" : ""} sur ${items.length}`;
+  const total = list.reduce((s, it) => { const v = parseFloat(it.quantite); return isNaN(v) ? s : s + v; }, 0);
+  $("#statTotal").textContent = items.length ? `Total des quantités affichées : ${total}` : "";
+  document.querySelectorAll("tr.head-row th[data-sort]").forEach(th => {
+    const arrow = th.querySelector(".arrow");
+    arrow.textContent = sort.key === th.dataset.sort ? (sort.dir > 0 ? "▲" : "▼") : "";
+  });
+}
+
+/* ---------- Modale ---------- */
+let editingId = null;
+function openModal(item){
+  editingId = item ? item.id : null;
+  $("#modalTitle").textContent = item ? "Modifier l'élément" : "Ajouter un élément";
+  $("#f-des").value = item ? item.designation : "";
+  $("#f-qte").value = item ? item.quantite : "";
+  $("#f-date").value = item ? item.date_entree : "";
+  $("#f-com").value = item ? item.commentaire : "";
+  $("#f-salle").value = item ? item.salle : "";
+  $("#f-arm").value = item ? item.armoire : "";
+  $("#overlay").hidden = false;
+  setTimeout(() => $("#f-des").focus(), 30);
+}
+function closeModal(){ $("#overlay").hidden = true; editingId = null; }
+
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const vals = {
+    designation: $("#f-des").value.trim(),
+    quantite: $("#f-qte").value.trim(),
+    date_entree: $("#f-date").value.trim(),
+    commentaire: $("#f-com").value.trim(),
+    salle: $("#f-salle").value.trim(),
+    armoire: $("#f-arm").value.trim()
+  };
+  if (!vals.designation){ toast("La désignation est obligatoire."); return; }
+  const { qte, com } = parseQty(vals.quantite, vals.commentaire);
+  if (editingId){
+    const it = items.find(i => i.id === editingId);
+    if (it){ Object.assign(it, vals, { quantite: qte, commentaire: com }); toast("Élément modifié."); }
+  } else {
+    const it = Object.assign(EMPTY_ITEM(), vals, { id: uid(), quantite: qte, commentaire: com });
+    items.push(it);
+    toast("Élément ajouté.");
+  }
+  persist();
+  render();
+  closeModal();
+});
+
+/* ---------- Actions ---------- */
+$("#btnAdd").addEventListener("click", () => openModal(null));
+$("#btnCancel").addEventListener("click", closeModal);
+$("#overlay").addEventListener("mousedown", e => { if (e.target === e.currentTarget) closeModal(); });
+$("#confirmBox").addEventListener("mousedown", e => { if (e.target === e.currentTarget) settleConfirm(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape"){ if (!$("#confirmBox").hidden) settleConfirm(false); else if (!$("#printOverlay").hidden) closePrintModal(); else if (!$("#overlay").hidden) closeModal(); } });
+
+$("#tbody").addEventListener("click", async e => {
+  const editBtn = e.target.closest("[data-edit]");
+  const delBtn = e.target.closest("[data-del]");
+  if (editBtn){
+    const it = items.find(i => i.id === editBtn.dataset.edit);
+    if (it) openModal(it);
+  } else if (delBtn){
+    const it = items.find(i => i.id === delBtn.dataset.del);
+    if (!it) return;
+    if (await jsConfirm(`Supprimer « ${it.designation || "élément sans nom"} » ?`)){
+      items = items.filter(i => i.id !== it.id);
+      persist();
+      render();
+      toast("Élément supprimé.");
+    }
+  }
+});
+
+document.querySelectorAll("tr.head-row th[data-sort]").forEach(th => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    if (sort.key === key) { if (sort.dir > 0) sort.dir = -1; else { sort.key = null; sort.dir = 1; } }
+    else { sort = { key, dir: 1 }; }
+    render();
+  });
+});
+
+document.querySelectorAll("tr.filter-row input").forEach(input => {
+  input.addEventListener("input", () => {
+    filters[input.dataset.filter] = input.value;
+    render();
+  });
+});
+
+$("#btnReset").addEventListener("click", async () => {
+  if (!(await jsConfirm("Restaurer l'inventaire d'origine (exemple fourni) ? Toutes les modifications actuelles seront perdues."))) return;
+  items = rowsToItems(parseCSV(EMBEDDED_CSV));
+  persist();
+  render();
+  toast("Inventaire initial restauré.");
+});
+
+/* ---------- Import CSV ---------- */
+let dataSource = "example"; /* "saved" | "example" | "csv" */
+
+async function importCsvFile(file, opts){
+  let text;
+  try {
+    const buf = await file.arrayBuffer();
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } // UTF-8 strict
+    catch (err){ text = new TextDecoder("windows-1252").decode(buf); }   // sinon Latin-1 / CP1252
+  } catch (err){ toast("Impossible de lire le fichier."); return false; }
+  const rows = parseCSV(text);
+  if (!rows.length){ toast("Le fichier ne contient aucune ligne exploitable."); return false; }
+  const parsed = rowsToItems(rows);
+  if (!parsed.length){ toast("Aucun élément trouvé dans ce fichier (colonnes non reconnues)."); return false; }
+  const inWelcome = opts && opts.fromWelcome;
+  const skipConfirm = inWelcome && dataSource === "example";
+  if (items.length && !skipConfirm &&
+      !(await jsConfirm(`Le chargement remplacera l'inventaire actuel (${items.length} éléments) par ${parsed.length} éléments. Continuer ?`))) return false;
+  items = parsed;
+  dataSource = "csv";
+  persist();
+  render();
+  toast(`${parsed.length} éléments chargés depuis « ${file.name} ».`);
+  return true;
+}
+
+$("#btnImport").addEventListener("click", () => $("#fileInput").click());
+$("#fileInput").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const inWelcome = !$("#welcome").hidden;
+  if (await importCsvFile(file, { fromWelcome: inWelcome })) closeWelcome();
+});
+
+/* ---------- Impression / Export PDF ---------- */
+function closePrintModal(){ $("#printOverlay").hidden = true; }
+
+function armoireValues(){
+  return [...new Set(items.map(it => it.armoire))].sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+function openPrintModal(){
+  if (!items.length){ toast("L'inventaire est vide : rien à imprimer."); return; }
+  const sel = $("#printArmoire");
+  sel.innerHTML = armoireValues().map(v => `<option value="${escHtml(v)}">${v === "" ? "(sans armoire)" : escHtml(v)}</option>`).join("");
+  sel.disabled = document.querySelector("#printScope input:checked").value !== "one";
+  $("#printOverlay").hidden = false;
+}
+
+$("#btnPrint").addEventListener("click", openPrintModal);
+$("#btnPrintCancel").addEventListener("click", closePrintModal);
+$("#printOverlay").addEventListener("mousedown", e => { if (e.target === e.currentTarget) closePrintModal(); });
+document.querySelectorAll("#printScope input").forEach(r => r.addEventListener("change", () => {
+  $("#printArmoire").disabled = document.querySelector("#printScope input:checked").value !== "one";
+}));
+
+function printTableRows(list, withArmCol){
+  const head = withArmCol
+    ? "<tr><th>Désignation</th><th>Date entrée</th><th>Qté</th><th>Salle</th><th>Armoire</th><th>Commentaire</th></tr>"
+    : "<tr><th>Désignation</th><th>Date entrée</th><th>Qté</th><th>Salle</th><th>Commentaire</th></tr>";
+  const rows = list.map(it => `<tr><td>${escHtml(it.designation)}</td><td>${escHtml(it.date_entree)}</td><td>${escHtml(it.quantite)}</td><td>${escHtml(it.salle)}</td>${withArmCol ? `<td>${escHtml(it.armoire)}</td>` : ""}<td>${escHtml(it.commentaire)}</td></tr>`).join("");
+  return `<table class="print-table">${head}${rows}</table>`;
+}
+
+function subTotal(list){
+  return list.reduce((s, it) => { const n = parseFloat(it.quantite); return isNaN(n) ? s : s + n; }, 0);
+}
+
+$("#btnPrintGo").addEventListener("click", () => {
+  const scope = document.querySelector("#printScope input:checked").value;
+  const list = applySort(items.slice());
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const meta = `Édité le ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} à ${pad(now.getHours())}h${pad(now.getMinutes())}`;
+  let body = "", scopeTitle = "";
+  if (scope === "full"){
+    scopeTitle = "Inventaire complet";
+    body = printTableRows(list, true);
+  } else if (scope === "grouped"){
+    scopeTitle = "Inventaire par armoire";
+    body = armoireValues().map(v => {
+      const sub = list.filter(it => it.armoire === v);
+      return `<div class="print-sec"><h2>Armoire ${v === "" ? "(sans armoire)" : escHtml(v)} <span class="print-meta">(${sub.length} éléments, ${subTotal(sub)} unités)</span></h2>${printTableRows(sub, false)}</div>`;
+    }).join("");
+  } else {
+    const v = $("#printArmoire").value;
+    const sub = list.filter(it => it.armoire === v);
+    scopeTitle = `Armoire ${v === "" ? "(sans armoire)" : escHtml(v)}`;
+    body = `<div class="print-sec"><h2>${scopeTitle} <span class="print-meta">(${sub.length} éléments, ${subTotal(sub)} unités)</span></h2>${printTableRows(sub, false)}</div>`;
+  }
+  $("#printArea").innerHTML = `<h1 class="print-title">Inventaire du laboratoire de Physique-Chimie</h1><p class="print-meta">${scopeTitle} · ${list.length} éléments au total · ${meta}</p>${body}`;
+  closePrintModal();
+  document.body.classList.add("printing");
+  let printTimer = null;
+  const cleanup = () => { document.body.classList.remove("printing"); window.removeEventListener("afterprint", cleanup); if (printTimer){ clearTimeout(printTimer); printTimer = null; } };
+  window.addEventListener("afterprint", cleanup);
+  printTimer = setTimeout(cleanup, 30000); /* filet de sécurité si afterprint ne se déclenche pas */
+  try {
+    window.print();
+  } catch (err){
+    cleanup();
+    toast("Impression indisponible dans cet aperçu : téléchargez la page et ouvrez-la dans votre navigateur.");
+  }
+});
+
+/* ---------- Export CSV ---------- */
+function csvEscape(v){
+  v = v == null ? "" : String(v);
+  return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+$("#btnExport").addEventListener("click", () => {
+  if (!items.length){ toast("L'inventaire est vide : rien à sauvegarder."); return; }
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const timeStr = `${pad(now.getHours())}h${pad(now.getMinutes())}`;
+  const fileName = `inventaire_${dateStr}_${timeStr}.csv`;
+  const lines = ["designation;date_entree;quantite;salle;armoire;commentaire"];
+  for (const it of items){
+    lines.push([it.designation, it.date_entree, it.quantite, it.salle, it.armoire, it.commentaire].map(csvEscape).join(";"));
+  }
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(`Sauvegarde « ${fileName} » générée (${items.length} éléments).`);
+});
+
+/* ---------- Fenêtre d'accueil (chargement de fichier) ---------- */
+function closeWelcome(){ $("#welcome").hidden = true; }
+
+const dropzone = $("#dropzone");
+dropzone.addEventListener("click", () => $("#fileInput").click());
+dropzone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileInput").click(); } });
+["dragover", "dragenter"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add("drag"); }));
+["dragleave", "drop"].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove("drag"); }));
+dropzone.addEventListener("drop", async e => {
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file && await importCsvFile(file, { fromWelcome: true })) closeWelcome();
+});
+
+$("#btnWelcomeExample").addEventListener("click", async () => {
+  if (dataSource === "saved" && items.length &&
+      !(await jsConfirm("L'inventaire enregistré sera remplacé par l'inventaire d'exemple. Continuer ?"))) return;
+  items = rowsToItems(parseCSV(EMBEDDED_CSV));
+  dataSource = "example";
+  persist();
+  render();
+  closeWelcome();
+  toast("Inventaire d'exemple chargé.");
+});
+
+$("#btnWelcomeSaved").addEventListener("click", () => {
+  closeWelcome();
+  toast(`Inventaire enregistré restauré (${items.length} éléments).`);
+});
+
+/* ---------- Démarrage ---------- */
+dataSource = loadStored() ? "saved" : "example";
+if (!storageOK) $("#storageWarn").hidden = false;
+render();
+$("#welcome").hidden = false;
+if (dataSource === "saved"){
+  const btnSaved = $("#btnWelcomeSaved");
+  btnSaved.textContent = `Continuer avec l'inventaire enregistré (${items.length} éléments)`;
+  btnSaved.hidden = false;
+}
+</script>
+</body>
+</html>

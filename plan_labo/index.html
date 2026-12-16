@@ -1,0 +1,1276 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plan des armoires - Laboratoire de Physique-Chimie</title>
+<style>
+  :root { font-family: "Segoe UI", system-ui, sans-serif; color: #1e293b; background: #f1f5f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { background: #0f766e; color: #fff; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 1.1rem; margin: 0; flex: 0 1 auto; }
+  .toolbar { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; }
+  .toolbar .statsZone { flex: 0 1 auto; font-size: .8rem; opacity: .9; }
+  .toolbar .searchZone { flex: 0 0 auto; margin-left: auto; }
+  .toolbar .searchZone input { width: 300px; max-width: 100%; padding: 7px 12px; border-radius: 8px; border: none; font-size: .95rem; }
+  #stats { font-size: .8rem; opacity: .9; }
+  main { display: flex; gap: 16px; padding: 16px; flex-wrap: wrap; }
+  #planCol { flex: 2 1 520px; }
+  #detailCol { flex: 1 1 340px; max-width: 520px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 1rem; color: #0f766e; }
+  svg text { font-family: "Segoe UI", sans-serif; }
+  .arm { stroke-width: 2; cursor: pointer; transition: opacity .15s; }
+  .arm:hover { opacity: .75; }
+  .arm.selected { stroke: #b45309 !important; stroke-width: 4; }
+  .arm.hit { stroke: #7c2d12 !important; stroke-width: 6; fill: #fbbf24 !important; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { stroke-width: 3; } to { stroke-width: 6; } }
+  .roomLabel { font-weight: bold; font-size: 14px; }
+  #photo { width: 100%; border-radius: 8px; background: #e2e8f0; min-height: 150px; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: .85rem; text-align: center; padding: 8px; }
+  #photo img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+  /* Visionneuse plein écran */
+  #zoomOverlay { position: fixed; inset: 0; background: rgba(15,23,42,.92); display: none; align-items: center; justify-content: center; z-index: 100; overflow: hidden; }
+  #zoomOverlay img { max-width: 100%; max-height: 100%; transform-origin: center; transition: transform .08s ease-out; border-radius: 4px; }
+  #zoomOverlay .zl { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); color: #fff; font-size: .8rem; background: rgba(0,0,0,.4); padding: 4px 12px; border-radius: 999px; }
+  #liste { max-height: 420px; overflow: auto; font-size: .88rem; }
+  #liste table { border-collapse: collapse; width: 100%; }
+  #liste td { padding: 4px 8px 4px 0; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  #liste td.q { text-align: right; white-space: nowrap; color: #0f766e; font-weight: 600; }
+  #liste td.c { color: #94a3b8; font-size: .8rem; }
+  .empty { color: #64748b; font-style: italic; }
+  .btn { background: #0f766e; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: .9rem; margin-top: 8px; }
+  .btn:hover { background: #115e59; }
+  .meta { color: #64748b; font-size: .8rem; margin-top: 8px; }
+  #legend { font-size: .78rem; color: #475569; margin-top: 10px; line-height: 1.6; }
+  .lg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 Plan interactif des armoires du laboratoire</h1>
+  <div class="toolbar">
+    <span class="statsZone" id="stats"></span>
+    <span class="searchZone"><input id="search" type="search" placeholder="Rechercher un matériel ou un produit..." /></span>
+  </div>
+</header>
+<main>
+  <div id="planCol">
+    <div class="card">
+      <h2>Plan des salles — cliquez sur une armoire</h2>
+      <svg id="plan" width="100%"></svg>
+      <div id="legend"></div>
+    </div>
+  </div>
+  <div id="detailCol">
+    <div class="card">
+      <h2 id="armTitle">Sélectionnez une armoire</h2>
+      <div id="photo">Aucune armoire sélectionnée</div>
+      <p id="desc" class="empty">Cliquez sur une armoire du plan pour afficher sa photo et son contenu.</p>
+      <div id="liste"></div>
+      <p class="meta" id="meta"></p>
+    </div>
+  </div>
+</main>
+<script id="csvdata" type="text/plain">
+designation;date_entree;quantite;salle;armoire;commentaire
+Lampe de bureau;;12;Labo physique;A1;12 (+1 chez Natalie pour réparation)
+Carton avec différentes ampoules dont celles des lanternes;;1;Labo physique;A1;
+Variateurs;;7;Labo physique;A1;
+Stroboscope digital;;2;Labo physique;A1;
+Stroboscopes Jeulin;;9;Labo physique;A1;
+Cuves;;9;Labo physique;A1;
+Demi cylindre;;8;Labo physique;A1;
+Rapporteur A3;;8;Labo physique;A1;
+Boite optique blanche;;12;Labo physique;A1;12 + 2 incomplètes + 1 chez Natalie pour réparation
+Boites accessoires pour banc optique;;8;Labo physique;A1;
+Générateur 6/12 V noir;;6;Labo physique;A1;
+Générateur marron;;4;Labo physique;A1;
+Filtres de couleurs primaires/ secondaires;;8;Labo physique;A1;8 complets / 1 incomplète
+Miroir;;4;Labo physique;A1;
+Miroir sphérique convergent (≠ R);;17;Labo physique;A1;
+Générateur 6/12V blanc;;8;Labo physique;A1;
+Balle de ping-pong + boites oeufs;;;Labo physique;A1;
+Vibreurs de melde;;9;Labo physique;A2;
+Fil de pêche pour vibreur de melde;;;Labo physique;A2;
+Flutes à bec;;4;Labo physique;A2;
+Tuyaux plastique;;6;Labo physique;A2;6 petits + 5 grands
+Ecouteurs;;8;Labo physique;A2;
+Vibreurs de melde (ancien);;3;Labo physique;A2;
+Diapason;;28;Labo physique;A2;
+Support en bois pour diapason;;14;Labo physique;A2;
+Marteau;;10;Labo physique;A2;
+Sonomètre à corde;;8;Labo physique;A2;
+Sonomètres digital;;10;Labo physique;A2;
+Capuchons sonomètre;;6;Labo physique;A2;
+Accessoires en bois sonomètre;;15;Labo physique;A2;
+Boite corde à guitare;;1;Labo physique;A2;
+Emetteurs ultrasons;;21;Labo physique;A2;
+Récepteurs ultrasons;;31;Labo physique;A2;
+Matériaux banc d’essai acoustique;;3;Labo physique;A2;3 incomplets
+Banc acoustique;;8;Labo physique;A2;
+Cadre tissu;;8;Labo physique;A3;
+Plaque plexiglas;;8;Labo physique;A3;
+Plaque de bois;;7;Labo physique;A3;
+Carton;;9;Labo physique;A3;
+Petit cadre organe tissu;;8;Labo physique;A3;
+Plaque aluminium;;2;Labo physique;A3;2?
+Polystyrène;;1;Labo physique;A3;
+Mousse;;1;Labo physique;A3;
+Boites avec laine de roche;;8;Labo physique;A3;
+Boite de masse 10 et 20 cN plateaux;;1;Labo physique;A3;
+Plateaux pour crochets;;8;Labo physique;A3;
+Masse M1;;4;Labo physique;A3;
+Poids + rangements en bois;;6;Labo physique;A3;
+Crochets plateaux (petits);;14;Labo physique;A3;
+Ressort 10N.m-1;;5;Labo physique;A3;
+Ressort 20N.m-1;;5;Labo physique;A3;
+Boite avec divers ressorts;;1;Labo physique;A3;
+Boites masses marquées;;4;Labo physique;A3;4 + 5 incomplètes
+Boite de fils divers;;1;Labo physique;A3;
+Mètre ruban ikéa;;14;Labo physique;A3;
+Dynamomètres à ressort 1N;;67;Labo physique;A3;
+Dynamomètres à ressort 5N;;8;Labo physique;A3;
+Dynamomètres à ressort 0,2N;;9;Labo physique;A3;
+barre + fils rouge;;16;Labo physique;A3;
+Rapporteur papier + planche de bois;;9;Labo physique;A3;
+Rapporteur papier + planche cartons;;10;Labo physique;A3;
+Newton mètre blanc Jeulin;;5;Labo physique;A3;
+Tubes pvc percés;;6;Labo physique;A3;
+Crochets;;1;Labo physique;A3;1 boite
+Poulies simples;;1;Labo physique;A3;1 boite
+Support aimanté pour fil;;10;Labo physique;A3;
+Mètres;;13;Labo physique;A3;
+Chronomètre;;4;Labo physique;A3;4 mais 1 seul qui s’allume
+Pieds à coulisse;;11;Labo physique;A3;
+Bobine;;9;Labo physique;A3;
+Boites de capacité;;9;Labo physique;A4;
+Boites de résistance;;17;Labo physique;A4;
+Boites de condensateurs;;11;Labo physique;A4;
+Boites noirs résistance modulaire x10 Ω;;19;Labo physique;A4;
+Boites noirs résistance modulaire x100 Ω;;8;Labo physique;A4;
+Boites noirs résistance modulaire x1000 Ω;;8;Labo physique;A4;
+Radiomètre de Crook;;1;Labo physique;A4;
+Pressiomètre initio;;8;Labo physique;A4;
+Seringue plastique 60ml;;16;Labo physique;A4;
+Capsule gauge ou manométrique;;10;Labo physique;A4;
+Seringue plastique 100ml;;2;Labo physique;A4;
+Seringue plastique 20ml;;1;Labo physique;A4;
+Cadran pression Jeulin;;2;Labo physique;A4;
+Dés;;1;Labo physique;A4;1 boite
+Rhéostats 10 Ω;;1;Labo physique;A4;
+Rhéostats 100 Ω;;7;Labo physique;A4;
+Panneaux solaires;;19;Labo physique;A4;
+Luxmètre;;8;Labo physique;A4;
+Solarimètre;;1;Labo physique;A4;
+Rhéostats 33 Ω;;8;Labo physique;A4;
+Moteurs solaire;;9;Labo physique;A4;
+Mallettes fibre optique;;10;Labo physique;A4;
+Expérience viscosité (au-dessus de l’armoire);;1;Labo physique;A4;
+Coffret mini laser bleu;;7;Labo physique;A6;
+Ecrans carton;;16;Labo physique;A6;
+Laser hélium/ néon 2mW;;2;Labo physique;A6;
+Maquette de l'œil;;1;Labo physique;A6;1 + 1 en papier
+Planchette avec un trou;;4;Labo physique;A6;
+Lentilles +50/+100/+150/+200/-100/-200mm;;1;Labo physique;A6;1 de chaque
+Support pour réseau;;10;Labo physique;A6;
+Lampe Jeulin 12V – 55W;;3;Labo physique;A6;
+Support pour prisme;;1;Labo physique;A6;
+Fentes réglables;;2;Labo physique;A6;
+Prismes;;14;Labo physique;A6;
+Filtre polarisé linéaire;;8;Labo physique;A6;
+Réseau 530 tr/mm;;10;Labo physique;A6;
+Réseau 140 tr/mm;;13;Labo physique;A6;
+Réseau 1000 tr/mm;;14;Labo physique;A6;
+Miroirs et opaques;;7;Labo physique;A6;
+Boitier optique;;2;Labo physique;A6;
+Boite de fils calibrés (40,60,80,100,120 µm );;9;Labo physique;A6;9 boites (dont 1 incomplète)
+Boites suspects;;6;Labo physique;A6;
+Lampe boitier optique Pierron;;2;Labo physique;A6;
+Boitier lampe pour ampoule Hg/ Na;;1;Labo physique;A6;
+Docs audiovisuels;;11;Labo physique;A6;11 docs
+Fentes simples;;16;Labo physique;A6;
+Diode laser;;16;Labo physique;A6;
+Diode laser modulable;;7;Labo physique;A6;
+Laser jeulin 12V;;7;Labo physique;A6;
+Lampe Hg/Na/Cd;;1;Labo physique;A6;1 de chaque
+Code bar (1,2,3/A,B,C);;12;Labo physique;A6;
+Autres codes bar;;23;Labo physique;A6;
+Spectroscopes simples;;10;Labo physique;A6;
+Supports en carton;;8;Labo physique;A6;
+Boite de CD +DVD;;1;Labo physique;A6;
+Fils de pêche (0.12/0.18/0.25mm);;1;Labo physique;A6;1 rouleau de chaque
+Laser bleu;;;Labo physique;A6;?
+Laser rouge Pierron;;9;Labo physique;A6;
+Peignes à poux;;10;Labo physique;A6;
+Lot de fils calibré (40,60,80,100,120 µm );;2;Labo physique;A6;
+Projecteur diapo;;1;Labo physique;A6;
+Mini loupe (dans une petite boite);;4;Labo physique;A6;
+Lentilles convergentes f’ = 5 cm;;23;Labo physique;A6;
+Lentilles convergentes f’ = 10 cm;;23;Labo physique;A6;
+Lentilles convergentes f’ = 20 cm;;17;Labo physique;A6;
+Haut parleur (rond);;14;Salle 204;A1;
+Micro;;12;Salle 204;A1;12 + 9 gris avec câble
+Adaptateurs micro;;13;Salle 204;A1;13 petits + 14 gros
+Capuchons micro;;18;Salle 204;A1;
+Ampli son;;4;Salle 204;A1;
+Haut parleur petit (boitier);;7;Salle 204;A1;
+Haut parleur décortiqué;;2;Salle 204;A1;
+Ampli audio 2W + adaptateurs;;8;Salle 204;A1;
+Petit haut parleur;;6;Salle 204;A1;
+Ampli op 741;;11;Salle 204;A1;
+Boitier diode infrarouge;;18;Salle 204;A1;
+Pont de diode;;10;Salle 204;A1;
+Photodiodes;;9;Salle 204;A1;
+Diode à jonction au silicium;;12;Salle 204;A1;
+DEL rouge;;12;Salle 204;A1;
+Diode Zener;;13;Salle 204;A1;
+Photorésistances noires;;9;Salle 204;A1;9 + 1 qui fonctionne moyen
+Résistances 33Ω/47Ω/68Ω/100Ω/220Ω;;7;Salle 204;A1;7 / 9 / 10 / 10 / 8
+Résistances 330Ω/470Ω/1000Ω;;8;Salle 204;A1;8 / 10 / 24
+Résistances 10kΩ/100kΩ/1MΩ;;37;Salle 204;A1;37 / 10 / 8
+Résistances 470 kΩ sans support;;1;Salle 204;A1;
+Résistances 1 Ω;;6;Salle 204;A1;
+Condensateur 1 µF sans support;;8;Salle 204;A1;
+Condensateurs 10nF/22nF/47nF/100nF/100µF/1000µF;;9;Salle 204;A1;9 / 9 / 9 / 8 / 3 / 10
+Bobines 470µH/1000µH/2200µH/4700µH;;8;Salle 204;A1;8 / 10 / 11 / 9
+Boitier phototransistor;;16;Salle 204;A1;
+Boitiers diode IR;;;Salle 204;A1;
+Condensateur;;4;Salle 204;A1;
+Condensateurs 470 nF;;4;Salle 204;A1;
+Fiche BNC;;20;Salle 204;A1;
+Pince croco;;;Salle 204;A1;
+Grippe fils;;41;Salle 204;A1;
+Fils doubles sorties;;11;Salle 204;A1;
+Interrupteurs marche arrêt;;27;Salle 204;A1;
+Platine UME;;13;Salle 204;A1;
+Potentiomètre rotatif;;5;Salle 204;A1;
+Boitier générateur de courant;;1;Salle 204;A1;
+Commutateurs;;4;Salle 204;A1;
+Malette rouge Fibroptonic;;9;Salle 204;A1;9 (dont 2 problème émetteur)
+Cartes arduino avec base Shield;;10;Salle 204;A1;
+Cartes arduino sans base Shield;;9;Salle 204;A1;
+Base Shield;;10;Salle 204;A1;
+Board (plaquette pour mettre les fils);;10;Salle 204;A1;
+LCD RGB blacklight;;3;Salle 204;A1;
+Temperature capteur;;2;Salle 204;A1;
+round force sensor;;1;Salle 204;A1;
+Capteurs de pression;;10;Salle 204;A1;
+Rotary angle sensor (potentiomètre);;10;Salle 204;A1;
+Haut parleur;;9;Salle 204;A1;
+LED rouge;;9;Salle 204;A1;
+LED verte;;10;Salle 204;A1;
+Bouton;;9;Salle 204;A1;
+Capteurs ultrasons;;8;Salle 204;A1;
+3 axis digital;;2;Salle 204;A1;
+Grove imy 9d0f;;1;Salle 204;A1;
+Capteur CO_{2};;1;Salle 204;A1;
+Capteur de température;;1;Salle 204;A1;
+Capteur de lumière;;10;Salle 204;A1;
+Buzzer;;10;Salle 204;A1;
+Casques blancs;;16;Salle 204;A2;
+Séparateur iphone;;7;Salle 204;A2;
+Alimentation stabilisée +15/-15;;7;Salle 204;A2;
+Amplificateurs de tension +15/-15;;8;Salle 204;A2;
+Amplificateurs de tension +Vcc/-Vcc;;8;Salle 204;A2;
+GBF jeulin (marron);;8;Salle 204;A2;
+Rhéostat 330 Ω;;2;Salle 204;A2;
+Rhéostat 390 Ω;;4;Salle 204;A2;
+Oscilloscope digital/analog;;6;Salle 204;A2;
+Sondes de température;;10;Salle 204;A2;
+Diodes pour capteur de température;;20;Salle 204;A2;
+Sondes luxmètre;;10;Salle 204;A2;
+Sondes conductimètre;;10;Salle 204;A2;
+Casques noirs;;17;Salle 204;A2;
+Fibres optiques;;2;Salle 204;A2;2 rouleaux + 17 fils
+Electrocardiogramme;;9;Salle 204;A2;
+Paillasses;;8;Salle 204;A2;8 orphy/ 8 GBF bleu /14 oscillo
+5 guitares au fond de la classe;;;Salle 204;A2;
+Condensateurs boitiers élèves;;8;Salle 202;A1;
+Gros condensateurs;;2;Salle 202;A1;
+Appareils photos démontés;;;Salle 202;A1;
+Boitier bouton poussoir rouge;;8;Salle 202;A1;
+Boitier interrupteur;;8;Salle 202;A1;
+Boitier régulateur de tension;;8;Salle 202;A1;8 ? (pas trouvé)
+Boitier table n°1;;;Salle 202;A1;
+Boitier résistance variable 1 KΩ;;6;Salle 202;A1;
+Boitier résistance variable 10 KΩ;;6;Salle 202;A1;
+Boitier LED;;7;Salle 202;A1;
+Grippe fils;;38;Salle 202;A1;
+Ensemble moteur génératrice;;2;Salle 202;A1;
+Boitier moteur;;7;Salle 202;A1;
+Lampe boitier;;25;Salle 202;A1;
+Tablettes en bois + crochet;;8;Salle 202;A1;
+Billes plates;;1;Salle 202;A1;1 boite
+Pinces croco;;;Salle 202;A1;
+Résistance 33 Ω pour calorimétrie;;1;Salle 202;A1;(dans armoire A1 salle 204)
+Fiches BNC;;57;Salle 202;A1;
+Transformateur boitier;;4;Salle 202;A1;
+Ampoules 3,5V 300mA;;17;Salle 202;A1;
+Ampoules 6V 300mA;;18;Salle 202;A1;
+Ampoules 3,5V 100mA;;3;Salle 202;A1;
+Ampoules 6V 100 mA;;8;Salle 202;A1;
+Générateur noir (petit);;7;Salle 202;A1;
+Boitier support résistance;;16;Salle 202;A1;
+Boitier interrupteur on/off;;9;Salle 202;A1;
+Bouchons de liège;;12;Salle 202;A1;
+Moteur décortiqué;;7;Salle 202;A1;
+Clou;;16;Salle 202;A1;
+Résistances 1,7/4,7/10/12/33/150 Ω /100k Ω;;;Salle 202;A1;
+Oscilloscope digital tektronix;;2;Salle 202;A1;
+Câbles verts + bleus;;;Salle 202;A1;
+Multimètres bleus;;12;Salle 202;A1;
+Multimètres orange victor;;17;Salle 202;A1;
+Multimètres noirs gros;;12;Salle 202;A1;
+Multimètres gris;;4;Salle 202;A1;
+Pointes mesures;;18;Salle 202;A1;
+Générateur gris tension variable -18/+15;;9;Salle 202;A2;
+Générateur 6V/12V SAA;;3;Salle 202;A2;3 (+ 5 qui dysfonctionnent)
+Alimentation stabilisée jeulin;;4;Salle 202;A2;
+Générateur pierron 15V 1A;;5;Salle 202;A2;
+Câble rouge /noir;;1;Salle 202;A2;1 boite
+Multiprises;;11;Salle 202;A2;
+GBF Bleu;;1;Salle 202;A2;
+Orphy;;0;Salle 202;A2;
+Oscilloscope HAMEG gris;;8;Salle 202;A3;
+Multimètre digital;;6;Salle 202;A3;
+Générateur tension variable gris;;2;Salle 202;A3;
+Générateur metrix bleu;;8;Salle 202;A3;
+Paillasses;;8;Salle 202;A3;8GBF bleu + 8 orphy
+Générateur agitation moléculaire;;1;Labo photo;A1;
+Cartes classification périodique des éléments;;1;Labo photo;A1;1 boite
+Canon à électrons;;1;Labo photo;A1;
+Alimentation 700V;;1;Labo photo;A1;
+Appareil expérimental;;1;Labo photo;A1;
+Calcimètres;;8;Labo photo;A1;
+Papier photo;;12;Labo photo;A2;12 paquets : 30,5 x 40,6 cm (1), 24 x 30,5 cm (3), 12,7 x 17,8 cm (3), 10 x 15 cm (2), 18 x 24 cm (3)
+Accessoires photo;;;Labo photo;A2;
+Luxoneg;;;Labo photo;A2;
+Multigrade;;;Labo photo;A2;
+Didachut pierron;;6;Labo photo;A2;6 (4 cassés)
+Ballon 250 mL;;12;Labo photo;A2;
+Ballon 500 mL;;1;Labo photo;A2;
+Expérience viscosité;;1;Labo photo;A2;
+Vegacolset 66 (jeu de conversion);;1;Labo photo;A2;
+Cuves à onde;;6;Labo photo;A3;
+Grosses cuves à onde;;8;Labo photo;A3;
+Générateur 6V/12V/24V (jaune);;2;Labo photo;A3;
+Générateur variable 0-30V;;1;Labo photo;A3;
+Alimentation EL3 6V-24V;;2;Labo photo;A3;
+Accessoires chute libre;;4;Labo photo;A3;
+pH mètre (vieux jaune);;4;Labo photo;A3;
+Bobine;;6;Labo photo;A3;
+Agitateurs magnétiques vieux;;7;Labo photo;A3;
+Magnum étude mouvement;;1;Labo photo;A3;
+Malettes noires orphy;;4;Labo photo;A4;
+Orgue de MPI;;1;Labo photo;A4;
+Générateurs AFX 0-30v;;4;Labo photo;A4;
+Chauffe ballon neuf;;7;Labo photo;A4;
+Orphy sonde pH;;3;Labo photo;A4;
+Orphy module raccordement;;1;Labo photo;A4;
+Sphères polystyrène;;8;Labo photo;A4;
+Documents Fresque du climat;;;Labo photo;A4;
+Déco de Noël;;;Labo photo;A4;
+Flexcam;;1;Labo (espace de travail);A5;
+Spectromètre;;1;Labo (espace de travail);A5;
+Webcam;;10;Labo (espace de travail);A5;
+Enceintes;;3;Labo (espace de travail);A5;
+PC portables;;3;Labo (espace de travail);A5;
+Kit fuel cell car;;1;Labo (espace de travail);A5;
+Accessoire Empreintes M+S;;;Labo (espace de travail);A5;
+Livres élèves 2^{nd};;16;Labo (espace de travail);A3;
+Wattmètre + câbles;;4;Labo (espace de travail);A3;
+Pointes touches métrix;;11;Labo (espace de travail);A3;
+Ensemble rail magnum;;1;Labo (espace de travail);A3;
+1 pc portable spectro 1;;1;Labo (espace de travail);A3;
+Galvanomètre;;2;Labo (espace de travail);A3;
+Thermomètre infrarouge professionnel;;1;Labo (espace de travail);A3;
+Themosonde;;2;Labo (espace de travail);A3;
+Ultrasonic range finder;;1;Labo (espace de travail);A3;
+Microampèremètre + Wattmètre à aiguille;;;Labo (espace de travail);A3;
+Multidemos;;2;Labo (espace de travail);A3;
+machine de Wimshurst;;1;Labo (espace de travail);A4;
+ensemble électrostatique;;9;Labo (espace de travail);A4;
+électroscope;;2;Labo (espace de travail);A4;2 petit + 1 grand
+bilame de démonstration;;1;Labo (espace de travail);A4;
+transformateur simple;;1;Labo (espace de travail);A4;
+bâtons ébonite;;12;Labo (espace de travail);A4;
+bâtons en verre;;10;Labo (espace de travail);A4;
+bâtons en bois;;9;Labo (espace de travail);A4;
+bâtons en fer;;9;Labo (espace de travail);A4;
+Aimants à entrée variable;;13;Labo (espace de travail);A4;
+maquettes champs magnétique;;8;Labo (espace de travail);A4;
+supports aiguilles d'oersted;;10;Labo (espace de travail);A4;
+petits aimants;;11;Labo (espace de travail);A4;
+pinceaux magnétiques;;2;Labo (espace de travail);A4;
+rail de laplace;;1;Labo (espace de travail);A4;
+carton avec chiffons, laines, peaux, etc;;1;Labo (espace de travail);A4;
+teslamètres;;3;Labo (espace de travail);A4;
+teslamètres petits;;8;Labo (espace de travail);A4;
+adaptateurs teslamètre;;12;Labo (espace de travail);A4;
+électrodes métrix;;5;Labo (espace de travail);A4;5 rouges + 5 noires
+cuves rhéographiques;;9;Labo (espace de travail);A4;
+bousoles de tangentes;;;Labo (espace de travail);A4;?
+didamagnet;;1;Labo (espace de travail);A4;
+équerres + règles;;;Labo (espace de travail);A4;
+supports isolants;;9;Labo (espace de travail);A4;
+détecteurs de charge;;1;Labo (espace de travail);A4;
+Roue de Barrow;;1;Labo (espace de travail);A4;
+Génératrice de bicyclettes;;1;Labo (espace de travail);A4;
+Grande maquettes champ magnétique;;1;Labo (espace de travail);A4;
+Appareil démonstration champs magnétiques dans liquide;;1;Labo (espace de travail);A4;
+semoule;;;Labo (espace de travail);A4;
+Javel concentrée;;;Labo Chimie;Frigo;Fond de bouteille
+Ethanal;;500;Labo Chimie;Frigo;500 mL
+Kit de préparation;;;Labo Chimie;Frigo;
+Solution A;;15;Labo Chimie;Frigo;15 mL
+Solution B;;200;Labo Chimie;Frigo;200 mL
+Solution C;;5;Labo Chimie;Frigo;5 mL
+Alcool iodé 1%;;300;Labo Chimie;Frigo;300 mL
+Formol + Eau purifiée;;250;Labo Chimie;Frigo;250 mL INTERDIT
+Réactif de Schiff;;1;Labo Chimie;Frigo;1 L
+Liqueur de Fehling;;50;Labo Chimie;Frigo;50 mL
+Nitro-2-benzaldéhyde;;25;Labo Chimie;Frigo;25 g
+Réactif de Bicoret;;50;Labo Chimie;Frigo;≈ 50 mL
+Lave glace;;50;Labo Chimie;Frigo;≈ 50 mL
+Eau oxygénée 10 volumes (ouverte);;100;Labo Chimie;Frigo;≈ 100 mL
+Eau oxygénée 10 volumes (neuve);;250;Labo Chimie;Frigo;250 mL
+Eau oxygénée SVT;;;Labo Chimie;Frigo;
+Eau oxygénée 30 volumes (ouverte);;;Labo Chimie;Frigo;Fond de flacon
+Eau oxygénée 110 volumes (ouverte ?);;300;Labo Chimie;Frigo;≈ 300 mL
+Emplois d’amidon;;12;Labo Chimie;Frigo;12 petits flacons à moitié plein
+Infusion Millepertuis;;1;Labo Chimie;C1;1 paquets
+Infusion Sauge;;1;Labo Chimie;C1;1 paquets
+Infusion Verveines;;1;Labo Chimie;C1;1 paquets
+Coton Hydrophile;;1;Labo Chimie;C1;1 boite
+Coton de verre;;1;Labo Chimie;C1;1 boite
+Edulcorant de table;;1;Labo Chimie;C1;1 boite
+Couche bébé;;1;Labo Chimie;C1;1 paquet
+Gobelets;;75;Labo Chimie;C1;
+Boules Quies;;2;Labo Chimie;C1;2 boites
+Brumisateurs;;2;Labo Chimie;C1;2 entamés 300mL + 2 neufs 150 ml
+Aspégic 500 mg;;5;Labo Chimie;C1;5 boites
+Aspégic 1000 mg;;1;Labo Chimie;C1;1 boite
+Aspirine UPSA;;2;Labo Chimie;C1;2 boites
+Aspirine du Rhône 500 mg;;1;Labo Chimie;C1;1 boite + 8 comprimés
+Aspirine protect 100 mg;;1;Labo Chimie;C1;1 boite
+Claradol paracétamol 500 mg;;1;Labo Chimie;C1;1 boite
+Doliprane;;;Labo Chimie;C1;
+Vitamine C;;1;Labo Chimie;C1;1 boite (presque vide)
+Huile essentielle lavande;;1;Labo Chimie;C1;1 flacon
+Ibuprofène 100 mg;;1;Labo Chimie;C1;1 boite
+Coton tige;;2;Labo Chimie;C1;2 sachets
+Sérum physiologique;;1;Labo Chimie;C1;1 boite
+Calcibronat 2 g;;1;Labo Chimie;C1;1 boite
+Lactate de calcium;;1;Labo Chimie;C1;1 boite
+Alginate de sodium;;1;Labo Chimie;C1;1 boite (7 sachets)
+Alodon;;600;Labo Chimie;C1;≈ 600 mL
+Oligosol Mg/Cu/Li;;1;Labo Chimie;C1;1 boite de chaque
+Granions Fe/Cu;;2;Labo Chimie;C1;2 boites de chaque
+Granions Mg;;3;Labo Chimie;C1;3 boites
+Granions Li;;4;Labo Chimie;C1;4 boites
+Calciforte 500 mg;;1;Labo Chimie;C1;1 boite + 1 boite Calcidose
+Pidolate de magnésium;;1;Labo Chimie;C1;1 boites (8 sachets)
+Chlorure de sodium cooper;;750;Labo Chimie;C1;≈ 750 mL
+Carbonate de calcium;;0;Labo Chimie;C1;0 boite
+Dakin;;150;Labo Chimie;C1;≈ 150 mL + 1 neuf
+Eosine;;2;Labo Chimie;C1;2 boites microdoses + 60 mL
+Acide borique;;1;Labo Chimie;C1;1 boite
+Dacryoserum;;1;Labo Chimie;C1;1 boite
+Oxysept (solution lentilles);;3;Labo Chimie;C1;3 boites
+Solution lavage Dacudose;;1;Labo Chimie;C1;1 boite
+Physiodose nez bouché;;1;Labo Chimie;C1;1 boite
+Biseptine;;125;Labo Chimie;C1;≈ 125 mL
+Bétadine rouge;;1;Labo Chimie;C1;1 flacon
+Bétadine jaune;;1;Labo Chimie;C1;1 neuf + 1 ouvert
+Talc bébé;;1;Labo Chimie;C1;1 boite
+Mousse à raser;;5;Labo Chimie;C1;5 bombes
+Efferalgan effervescent 1g;;1;Labo Chimie;C1;1 boite
+Compresse Gaze 10X10cm;;7;Labo Chimie;C1;
+Hextril Bain de bouche;;800;Labo Chimie;C1;≈ 800mL
+Huile de silicone;;2.5;Labo Chimie;C1;≈ 2,5 flacons de 125 mL
+Huile pp10 pompe à vide;;1.5;Labo Chimie;C1;≈ 1,5 L
+Huile de paraffine;;250;Labo Chimie;C1;250 mL
+Paraffine copeaux;;;Labo Chimie;C1;½ boite
+Huile de vaseline;;6;Labo Chimie;C1;6 bouteilles
+Cire émulsifiante;;1;Labo Chimie;C1;1 boite
+Gros sel;;1;Labo Chimie;C1;1 paquet
+Sel fin;;2;Labo Chimie;C1;2 sachets 1kg + 250g + 350g
+Licopod en poudre;;1;Labo Chimie;C1;1 boite
+Amidon technique;;1.2;Labo Chimie;C1;≈ 1,2 kg
+Lévulose;;1.4;Labo Chimie;C1;≈ 1,4 kg
+Maltose;;300;Labo Chimie;C1;≈ 300 g
+D(+) glucose monohydraté;;1.2;Labo Chimie;C1;1,2 kg
+Sucre en poudre;;3.5;Labo Chimie;C1;≈ 3,5 kg
+Maïzena fleur de maïs;;1.5;Labo Chimie;C1;1,5 boite
+Farine de blé;;1.2;Labo Chimie;C1;≈ 1,2 kg
+Agar agar;;4.5;Labo Chimie;C1;4,5 sachets
+Gélatine;;3.5;Labo Chimie;C1;3,5 sachets
+Riz;;2;Labo Chimie;C1;2 kg
+Riz dessert;;1;Labo Chimie;C1;1kg
+Bicarbonate de soude;;700;Labo Chimie;C1;≈ 700 g
+Savon de Marseille;;1;Labo Chimie;C1;
+Miel;;1;Labo Chimie;C1;
+Coquillettes;;1;Labo Chimie;C1;1 kg
+Paprika;;1;Labo Chimie;C1;1 boite
+Lentilles vertes;;1;Labo Chimie;C1;1 kg
+Anis étoilé;;1;Labo Chimie;C1;1 boite
+Anis en poudre;;1;Labo Chimie;C1;1 boite
+Fluorescéine;;1;Labo Chimie;C1;1 boite
+Bâtons de vanille;;8;Labo Chimie;C1;
+Rouleau aluminium;;4;Labo Chimie;C1;
+Papier cuisson rouleaux;;4;Labo Chimie;C1;
+Film étirable rouleaux;;2;Labo Chimie;C1;
+Sacs congélation;;1;Labo Chimie;C1;
+Curry;;0.5;Labo Chimie;C1;
+Clou de girofle;;6;Labo Chimie;C1;6 boites
+Agitateurs café;;2;Labo Chimie;C1;2 boites
+Edulcorant JPM;;1;Labo Chimie;C1;1 boite
+Poivre noir;;2;Labo Chimie;C1;2 boites
+Huile d’olive;;2;Labo Chimie;C1;2 bouteilles
+Huile de lin;;1.5;Labo Chimie;C1;1,5 bouteilles
+Huile de noisette;;;Labo Chimie;C1;½ bouteille
+Huile de tournesol;;2;Labo Chimie;C1;≈ 2 L
+Vinaigre blanc;;2;Labo Chimie;C1;2 bouteilles
+Vin rouge;;1;Labo Chimie;C1;1 bouteille
+Sirop d’orgeat;;1;Labo Chimie;C1;1 L (orgeat)
+Sirop de mente;;1;Labo Chimie;C1;1L
+Sirop de grenadine;;1;Labo Chimie;C1;1L
+Sirop de fraise;;;Labo Chimie;C1;Fond de bouteille
+Eaux (Evian, Contrex, St Yorre);;1;Labo Chimie;C1;1 à prévoir
+Powerade;;400;Labo Chimie;C1;≈ 400 mL
+Lingettes désinfectantes;;2;Labo Chimie;C1;2 boite
+Goupillons;;;Labo Chimie;C1;
+Eponge;;;Labo Chimie;C1;
+Sacs poubelle;;;Labo Chimie;C1;
+Detergent desinfectant;;;Labo Chimie;C1;
+Eau de Javel 9,5% 250mL;;3;Labo Chimie;C1;3 bouteilles
+Lave Glace;;;Labo Chimie;C1;
+Gants Vinyle taille M;;4;Labo Chimie;C1;4 boites
+Lessive Liquide;;;Labo Chimie;C1;
+Crème lavante pour recharge;;;Labo Chimie;C1;
+Destop soude;;1;Labo Chimie;C1;1L
+Eau de Javel 2,6%;;2;Labo Chimie;C1;≈ 2L
+Produit lave douche;;;Labo Chimie;C1;
+Fiole jaugée 2 L;;2;Labo Chimie;C2;
+Fiole jaugée 1 L;;18;Labo Chimie;C2;
+Fiole jaugée 500 mL;;3;Labo Chimie;C2;
+Fiole jaugée 250 mL;;8;Labo Chimie;C2;
+Fiole jaugée 200 mL;;196;Labo Chimie;C2;
+Fiole jaugée 100 mL;;19;Labo Chimie;C2;
+Fiole jaugée 50 mL;;20;Labo Chimie;C2;
+CARTON 1 :;;;Labo Chimie;C2;
+Ballon fond plat 500 mL;;11;Labo Chimie;C2;
+Ballon fond plat 250 mL;;2;Labo Chimie;C2;
+Ballon fond plat 100 mL;;5;Labo Chimie;C2;
+Bécher nommé “Cascade …” 100 mL;;1;Labo Chimie;C2;
+Bécher (avec extension) 250 mL;;1;Labo Chimie;C2;
+CARTON 2 :;;;Labo Chimie;C2;
+Ballon fond plat 500 mL;;5;Labo Chimie;C2;
+Ballon 500 mL;;5;Labo Chimie;C2;
+Bouchon 2 trous avec tiges en verre;;1;Labo Chimie;C2;
+Ballon 500 mL avec extension;;1;Labo Chimie;C2;
+Raccord verre;;1;Labo Chimie;C2;
+Presse agrumes;;4;Labo Chimie;C2;
+Anciens supports rince oeil;;4;Labo Chimie;C2;
+Petits Flacons divers;;;Labo Chimie;C2;
+Mixeurs;;2;Labo Chimie;C2;
+Pots en verre;;;Labo Chimie;C3;
+Portoirs en bois double;;17;Labo Chimie;C3;
+Portoirs en bois simple;;18;Labo Chimie;C3;
+Portoirs petit en fer;;10;Labo Chimie;C3;
+Portoirs en bois bas;;16;Labo Chimie;C3;
+Poire à pipeter vertes;;17;Labo Chimie;C3;
+Poire à pipeter rouges;;18;Labo Chimie;C3;
+Pipeteur précision;;8;Labo Chimie;C3;8 petits + 14 grands
+Carton de tube à essais;;100;Labo Chimie;C3;≈ 100 tubes
+Pipette plastique;;1;Labo Chimie;C3;1 carton
+Bécher 2 L;;6;Labo Chimie;C4;
+Bécher 600 mL;;2;Labo Chimie;C4;
+Bécher 400 mL;;15;Labo Chimie;C4;
+Bécher 250 mL forme haute;;9;Labo Chimie;C4;
+Bécher 250 mL forme basse;;20;Labo Chimie;C4;
+Bécher 150 mL;;18;Labo Chimie;C4;
+Bécher 100 mL;;58;Labo Chimie;C4;
+Bécher 50 mL;;34;Labo Chimie;C4;
+Erlenmeyer 500 mL;;8;Labo Chimie;C4;
+Erlenmeyer 250 mL;;12;Labo Chimie;C4;
+Erlenmeyer 125 mL verre;;15;Labo Chimie;C4;
+Erlenmeyer 100 mL vissé;;8;Labo Chimie;C4;
+Erlenmeyer 125 mL plastique;;9;Labo Chimie;C4;
+Erlenmeyer 150 mL;;1;Labo Chimie;C4;
+Cristallisoirs;;9;Labo Chimie;C4;9 petits + 3 grands
+Pipette jaugée 10 mL;;21;Labo Chimie;C4;
+Pipette jaugée 20 mL;;19;Labo Chimie;C4;
+Pipette jaugée 25 mL;;20;Labo Chimie;C4;
+Pipette jaugée 5 mL;;20;Labo Chimie;C4;
+Pipette jaugée 2 mL;;22;Labo Chimie;C4;
+Pipette jaugée 1 mL;;5;Labo Chimie;C4;
+Pipette graduée 25 mL;;12;Labo Chimie;C4;
+Pipette graduée 20 mL;;1;Labo Chimie;C4;
+Pipette graduée 10 mL;;17;Labo Chimie;C4;
+Pipette graduée 5 mL;;14;Labo Chimie;C4;
+Pipette graduée 5 mL en plastique;;13;Labo Chimie;C4;13 + 1 paquet (10)
+Hygromètre;;1;Labo Chimie;C4;
+Thermomètre à alcool;;13;Labo Chimie;C4;13 + 1 grand
+Thermomètre numérique noir;;10;Labo Chimie;C4;
+Thermomètre numérique boitier;;4;Labo Chimie;C4;
+Densimètre;;3;Labo Chimie;C4;
+Alcoolomètre;;1;Labo Chimie;C4;
+Tiges verre coupées;;;Labo Chimie;C4;
+Tube à hémolyse;;38;Labo Chimie;C4;
+Tube à essai Gradué 20 mL;;18;Labo Chimie;C4;
+Divers tubes à essai;;;Labo Chimie;C4;
+Pince en bois;;16;Labo Chimie;C4;16 grandes + 13 petites
+Pince en fer;;10;Labo Chimie;C4;
+Bouchons tubes à essai;;;Labo Chimie;C4;
+Eprouvette 600 mL;;2;Labo Chimie;C5;
+Eprouvette 250 mL;;11;Labo Chimie;C5;11 plastiques + 7 verres
+Eprouvette 100 mL;;20;Labo Chimie;C5;20 plastiques + 1 verres
+Eprouvette 50 mL;;12;Labo Chimie;C5;
+Eprouvette 25 mL;;13;Labo Chimie;C5;13 plastiques + 13 verres
+Eprouvette 10 mL;;17;Labo Chimie;C5;17 plastiques + 10 verres
+Eprouvette 5 mL;;2;Labo Chimie;C5;
+Verre à pied 125 mL;;4;Labo Chimie;C5;
+Verre à pied 250 mL;;10;Labo Chimie;C5;
+Entonnoirs grands;;24;Labo Chimie;C5;24 plastiques + 2 verres
+Entonnoirs petits;;33;Labo Chimie;C5;
+Mortier;;14;Labo Chimie;C5;
+Pilon;;12;Labo Chimie;C5;
+Capsules de pesée;;;Labo Chimie;C5;
+Coupelles;;;Labo Chimie;C5;
+Boites de pétri;;;Labo Chimie;C5;
+Lame + lamelle microscope;;;Labo Chimie;C5;
+Tube avec bouchon plastique-crochet pour CCM;;9;Labo Chimie;C5;
+Calorimètre;;9;Labo Chimie;C5;9 complets + 3 incomplets
+Résistance;;8;Labo Chimie;C5;
+Electrolyseur;;9;Labo Chimie;C5;9 + 1 qui fuit
+Electrolyseur à électrode de platine;;1;Labo Chimie;C5;
+Pinces, bougies…;;;Labo Chimie;C5;
+Résine cationique;;1;Labo Chimie;C5;
+Résine anionique forte;;1;Labo Chimie;C5;
+Electrodes de carbone;;18;Labo Chimie;C5;
+Gel de silice;;2;Labo Chimie;C5;2 pots
+Cartons avec fentes pour lame électrolyse;;;Labo Chimie;C5;
+Papier verre;;;Labo Chimie;C5;
+Pile Daniell;;;Labo Chimie;C5;
+Divers flacons;;;Labo Chimie;C6;
+Tube en U;;7;Labo Chimie;C6;
+Tube en U avec tubulure inférieure;;2;Labo Chimie;C6;
+Tube mélange détonant petit;;16;Labo Chimie;C6;
+Tube mélange détonant moyen;;9;Labo Chimie;C6;
+Tube mélange détonant grand;;1;Labo Chimie;C6;
+Tube à essais large;;1;Labo Chimie;C6;
+Tuyaux;;;Labo Chimie;C6;
+Entonnoir Buchner;;8;Labo Chimie;C6;8 grands + 2 petits
+Trompes à eau;;;Labo Chimie;C6;
+Erlenmeyer Buchner;;2;Labo Chimie;C6;
+Portoirs Compte-goutte;;;Labo Chimie;C6;
+Bouteille plastique avec bouchon percé;;7;Labo Chimie;C6;
+Anneau de ‘s Gravesande;;1;Labo Chimie;C6;
+Sable;;;Labo Chimie;C6;
+Divers flacons;;;Labo Chimie;C7;
+Flacons compte-goutte divers;;;Labo Chimie;C7;
+Matériels peinture, laine,…;;;Labo Chimie;C7;
+Cylindres pour TP masse volumique;;22;Labo Chimie;C7;Métal : 6, Plexi : 8, Plastique : 8 (total 22)
+Thermistance;;10;Labo Chimie;C7;
+Piles AA (1,5 V);;19;Labo Chimie;C7;
+Piles 6LR61 (9V);;8;Labo Chimie;C7;
+Eponge paille de fer;;;Labo Chimie;C7;
+Support ampoule à décanter;;9;Labo Chimie;C7;
+Support double ampoule à décanter;;8;Labo Chimie;C7;
+Rouleaux de papier pH;;8;Labo Chimie;C8;8 boites
+Solution tampon pH 10 incolore;;1;Labo Chimie;C8;1 L
+Solution tampon pH 10 bleue;;800;Labo Chimie;C8;≈ 800 mL
+Solution tampon pH 10 orange;;1;Labo Chimie;C8;≈ 1 L
+Solution tampon pH 7;;700;Labo Chimie;C8;≈ 700 mL
+Solution tampon pH 4;;400;Labo Chimie;C8;≈ 400 mL
+Solution de nettoyage sonde conductimétrique;;1.2;Labo Chimie;C8;≈ 1,2 L
+Solution étalonnage 1413 μS/cm;;750;Labo Chimie;C8;750 mL
+Solution étalonnage 12880 μS/cm;;700;Labo Chimie;C8;700 mL
+Hélianthine 0,1%;;500;Labo Chimie;C8;500 mL + 8 flacons
+Languettes nitrates/nitrites;;2;Labo Chimie;C8;2 boites
+Balance SF400;;16;Labo Chimie;C8;
+Balance KERN max 500 g;;1;Labo Chimie;C8;
+Balance KERN max 200 g;;2;Labo Chimie;C8;
+Balance KERN max 2,2 kg;;1;Labo Chimie;C8;
+Balance SARTORIUS max 600 g;;1;Labo Chimie;C8;
+Balance SCOUT PRO max 200 g;;1;Labo Chimie;C8;
+Balance blanche Jeulin max 200 g;;1;Labo Chimie;C8;
+Solution de Robinson;;1.5;Labo Chimie;C8;≈ 1,5 L
+Papier Joseph;;;Labo Chimie;C8;
+Papier filtre;;;Labo Chimie;C8;
+BBT forme acide;;8;Labo Chimie;C8;8 flacons compte-goutte
+BBT forme basique;;200;Labo Chimie;C8;≈ 200 mL 10 flacons compte-goutte
+Vert de Bromocrésol;;8;Labo Chimie;C8;8 flacons compte-goutte
+Rouge de Crésol;;8;Labo Chimie;C8;8 flacons compte-goutte
+Bain Marie;;4;Labo Chimie;C8;
+Modèles moléculaires;;;Labo Chimie;C8;
+Agitateur magnétique noir;;12;Labo Chimie;C8;
+Ballon baudruche;;;Labo Chimie;C8;
+Sèche-cheveux;;3;Labo Chimie;C9;
+Lampe UV;;1;Labo Chimie;C9;
+Support cuve spectro;;8;Labo Chimie;C9;
+Plaque de silice;;1;Labo Chimie;C9;1 boite
+Filtres plissées standards;;1;Labo Chimie;C9;1 petit + 4 grandes boites
+Papier filtre rond;;;Labo Chimie;C9;Fond de boite
+Filtre à café;;;Labo Chimie;C9;
+Papier pour chromato en rouleau;;2;Labo Chimie;C9;
+Micro pipette;;1;Labo Chimie;C9;1 grande + 2 petites
+Plaque de silice prédécoupée (petites);;1;Labo Chimie;C9;1 boites
+Cuves spectro (boite polystyrène);;3;Labo Chimie;C9;3 boites
+Parafilm;;1;Labo Chimie;C9;
+Spectro anciens Jeulin;;2;Labo Chimie;C9;
+Spectro noir récent Jeulin;;2;Labo Chimie;C9;
+Conductimètre initio neuf Jeulin;;10;Labo Chimie;C9;
+Conductimètre CTM;;13;Labo Chimie;C9;
+Conductimètre noir;;8;Labo Chimie;C9;
+Sonde conductimétrique;;12;Labo Chimie;C9;12 + 10 neuves
+pH mètre vieux;;10;Labo Chimie;C9;
+pH mètre neuf Jeulin;;15;Labo Chimie;C9;
+Sonde pH métrique;;15;Labo Chimie;C9;15 + 1 neuve
+Solution de KCl à 3 mol/L;;50;Labo Chimie;C9;≈ 50 mL
+Capteur de température digital;;4;Labo Chimie;C9;
+Papier « languettes longues » dans carton;;;Labo Chimie;C9;
+Chauffe ballon;;8;Labo Chimie;C9;
+Support élévateur grand;;7;Labo Chimie;C9;
+Support élévateur moyen;;5;Labo Chimie;C9;
+Support élévateur petit;;10;Labo Chimie;C9;
+Agitateur magnétique bleu chauffant;;8;Labo Chimie;C9;
+Petit agitateur magnétique;;12;Labo Chimie;C9;
+Baguette aimantée;;16;Labo Chimie;C9;
+Barreau aimanté;;19;Labo Chimie;C9;19 petits + 10 gros
+Réfrigérant à boules;;11;Labo Chimie;Armoire derrière la porte labo;
+Réfrigérant droit;;14;Labo Chimie;Armoire derrière la porte labo;
+Colonne de Vigreux;;17;Labo Chimie;Armoire derrière la porte labo;
+Valets;;10;Labo Chimie;Armoire derrière la porte labo;
+Ballon 250 mL fond plat;;1;Labo Chimie;Armoire derrière la porte labo;
+Ballon bicol vissé;;6;Labo Chimie;Armoire derrière la porte labo;
+Ballon bicol;;5;Labo Chimie;Armoire derrière la porte labo;
+Ballon col vissé (petits col);;10;Labo Chimie;Armoire derrière la porte labo;
+Ballon col vissé (col large);;2;Labo Chimie;Armoire derrière la porte labo;
+Pierre ponce;;;Labo Chimie;Armoire derrière la porte labo;
+Burette graduée 50 mL;;7;Labo Chimie;Armoire derrière la porte labo;
+Burette graduée 25 mL;;25;Labo Chimie;Armoire derrière la porte labo;
+Ampoule à décanter 250 mL;;10;Labo Chimie;Armoire derrière la porte labo;
+Ampoule à décanter 125 mL;;6;Labo Chimie;Armoire derrière la porte labo;
+Ampoule à décanter 100 mL;;3;Labo Chimie;Armoire derrière la porte labo;
+Ampoule de coulée;;10;Labo Chimie;Armoire derrière la porte labo;
+Ballon Pyrex 250 mL;;6;Labo Chimie;Armoire derrière la porte labo;
+Ballon 500 mL;;1;Labo Chimie;Armoire derrière la porte labo;
+Ballon Pyrex fond plat (col large);;10;Labo Chimie;Armoire derrière la porte labo;
+Pipette jaugée 50 mL;;3;Labo Chimie;Armoire derrière la porte labo;
+Potassium permanganate;;400;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);400 g
+Potassium chromate;;200;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);200 g + 50 g
+Potassium chlorure;;1.1;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);1,1 kg
+Potassium peroxodisulfate;;1.5;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);1,5 kg + 300 g + 250g*2
+Potassium bromure;;100;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);100 g + 250 g
+Potassium sodium tartrate tétrahydraté (sel de Seignette);;900;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);900 g
+Potassium hexacyanoferrate III;;300;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);300 g
+Potassium iodure;;250;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);250 g (jaune) + 300 g + 1 kg
+Potassium iodate;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g
+Potassium thiocyanate;;300;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);300 g + 300 g + 400 g
+Potassium hydrogénocarbonate;;800;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);800 g
+Potassium hydroxyde;;300;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);300 g
+Potassium sulfate;;100;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);100 g + 20 g
+Potassium dichromate;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g
+Potassium nitrate;;500;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);500 g + 50 g + 400 g + 100 g
+Zinc grenaille;;500;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);500 g
+Chlorure de zinc anhydre;;500;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);500 g
+Zinc sulfate heptahydraté;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g + 300 g
+Zinc sulfate monohydraté;;30;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);30 g
+Zinc poudre;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g
+Zinc nitrate hexahydraté;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g
+Plaques de zinc;;16;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);16 + petites lames + morceaux
+Etain II chlorure;;200;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);200 g
+Lithium chlorure;;350;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);350 g
+Manganèse (II) sulfate monohydraté;;600;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);600 g
+Manganèse (V) oxyde, pur;;700;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);700 g
+Nickel chlorure II;;250;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);250 g + 700 g
+Nickel oxyde anhydre;;50;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);50 g
+Nickel en poudre;;80;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);80 g
+Baryum chlorure dihydraté;;700;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);700 g + 500 g
+Baryum diphénylamine sulfonate;;5;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);5 g + 5 g
+Baryum hydroxyde octahydraté;;800;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);800 g
+Cobalt II chlorure hexahydraté;;150;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);150 g + 150 g
+Cobalt sulfate pur;;50;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);50 g
+Platine fil;;1;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);
+Platine en mousse;;2;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);2 grains
+Plomb II nitrate;;200;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);200 g
+Plomb grenaille;;250;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);250 g
+Plomb acétate;;120;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);120 g
+Lames de plomb;;15;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);15 + petites
+Cadmium;;;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);?
+Cadmium Sulfure;;250;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);250 g (Marqué comme Cadmium?)
+Cadmium nitrate tétrahydraté;;50;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);50 g
+Chrome oxyde III;;100;Labo Chimie;Armoire n°1 ventilée solide (partie gauche);100 g
+Soufre (fleur);;1;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1 kg
+Soufre sublimé fleur;;100;Labo Chimie;Armoire n°1 ventilée solide (partie droite);100 g
+Soufre en canons;;250;Labo Chimie;Armoire n°1 ventilée solide (partie droite);250 g
+Mélange (54 g d’aluminium + 96 g de soufre);;100;Labo Chimie;Armoire n°1 ventilée solide (partie droite);100 g
+Mélange (56 g de fer + 32 g de soufre);;400;Labo Chimie;Armoire n°1 ventilée solide (partie droite);400 g + 300 g + 50 g
+Mélange (33g de zinc + 16 g de soufre);;50;Labo Chimie;Armoire n°1 ventilée solide (partie droite);50 g
+Magnésium 99,8 % poudre;;150;Labo Chimie;Armoire n°1 ventilée solide (partie droite);150 g
+Magnésium pur poudre;;300;Labo Chimie;Armoire n°1 ventilée solide (partie droite);300 g + 50 g
+Magnésium sulfate;;800;Labo Chimie;Armoire n°1 ventilée solide (partie droite);800 g
+Magnésium sulfate anhydre;;150;Labo Chimie;Armoire n°1 ventilée solide (partie droite);150 g
+Ruban magnésium;;2;Labo Chimie;Armoire n°1 ventilée solide (partie droite);2 rouleaux (dont 1 bien entamé)
+Nitrate d’argent;;20;Labo Chimie;Armoire n°1 ventilée solide (partie droite);20 g + 100 g
+Nitrate d’argent en solution;;60;Labo Chimie;Armoire n°1 ventilée solide (partie droite);60 mL
+Fil d’argent;;1;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1 rouleau
+Charbon végétal;;200;Labo Chimie;Armoire n°1 ventilée solide (partie droite);200 g
+Charbon actif;;200;Labo Chimie;Armoire n°1 ventilée solide (partie droite);200 g
+Charbon de bois;;1;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1 pot
+Carbonate naturel;;1;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1 kg
+Aluminium poudre;;;Labo Chimie;Armoire n°1 ventilée solide (partie droite);Un fond de pot
+Aluminium sulfate octohydraté;;200;Labo Chimie;Armoire n°1 ventilée solide (partie droite);200 g
+Aluminium chlorure hexahydraté;;100;Labo Chimie;Armoire n°1 ventilée solide (partie droite);100 g
+Lame d’aluminium;;19;Labo Chimie;Armoire n°1 ventilée solide (partie droite);
+Chlorure d’ammonium;;500;Labo Chimie;Armoire n°1 ventilée solide (partie droite);500 g + 100 g
+Ammonium oxalate;;100;Labo Chimie;Armoire n°1 ventilée solide (partie droite);100 g + 300 g + 400 g
+Ammonium sulfate;;800;Labo Chimie;Armoire n°1 ventilée solide (partie droite);800 g
+Ammonium éthanoate;;1;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1 kg
+Nitrate d’ammonium;;1.2;Labo Chimie;Armoire n°1 ventilée solide (partie droite);1,2 kg
+Ammonium molybdate;;50;Labo Chimie;Armoire n°1 ventilée solide (partie droite);50 g
+Carbonate de calcium;;500;Labo Chimie;Armoire n°1 ventilée solide (partie droite);500 g
+Calcium métal;;50;Labo Chimie;Armoire n°1 ventilée solide (partie droite);50 g
+Calcium carbure concassé;;500;Labo Chimie;Armoire n°1 ventilée solide (partie droite);500 g
+Calcium fondu rapures;;30;Labo Chimie;Armoire n°1 ventilée solide (partie droite);30 g + 20 g
+Calcium oxyde;;800;Labo Chimie;Armoire n°1 ventilée solide (partie droite);800 g
+Calcium hydroxyde;;300;Labo Chimie;Armoire n°1 ventilée solide (partie droite);300 g
+Chaux sodée pure;;250;Labo Chimie;Armoire n°1 ventilée solide (partie droite);250 g + 250 g
+Calcium chlorure;;200;Labo Chimie;Armoire n°1 ventilée solide (partie droite);200 g
+Lames de fer;;20;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);
+Gros clou en fer;;6;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);
+Petits clous;;6;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);6 + un lot
+Fer en poudre;;125;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);125 g
+Sel de Mohr;;50;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);50 g + 50 g + 250 g
+Fer limaille;;400;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);400 g + 100 g
+Ammonium fer III sulfate;;200;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);200 g (gros cailloux)
+Chlorure de fer II tétrahydraté;;250;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);250 g
+Sulfate de fer II heptahydraté;;1;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1 kg
+Sulfate de fer III hydraté;;325;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);325 g + 150 g
+Chlorure de fer III hexahydraté;;1.5;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1,5 kg (gros cailloux)
+Lame de cuivre;;16;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);
+Tournures de cuivre;;1;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1 pot entier + 1 ancien
+Fils de cuivre;;15;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);15+
+Cuivre en poudre;;100;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);100 g + 250 g + 100 g
+Bromure de cuivre II;;3;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);3 x 100 g
+Cuivre II oxyde noir;;500;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);500 g
+Sulfate de cuivre II anhydre;;200;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);200 g + 300 g + 300 g
+Sulfate de cuivre pentahydraté;;1000;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1000 g (plus bon) + 500 g + 200 g 1 kg en attente livraison Pierr
+Chlorure de cuivre I;;250;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);250 g + 200 g
+Chlorure de cuivre II dihydraté;;200;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);200 g + 50 g
+Nitrate de cuivre II trihydraté;;250;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);250 g + 250 g + 100 g
+Hydroxyde de sodium (pastille);;3;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);3 kg
+Hydroxyde de Sodium (microperle);;900;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);900 g
+Sodium hydrogénocarbonate;;100;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);100 g + 100 g
+NaCl pur;;150;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);150 g
+Sulfate de sodium;;300;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);300 g
+Sodium tétraborate anhydre;;200;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);200 g
+Dithionite de sodium;;800;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);800 g + 50 g
+Thiosulfate de sodium pentahydraté;;1.5;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1,5 kg
+Polyacrylate de sodium;;10;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);10 g
+Sulfite de sodium anhydre;;250;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);250 g
+Silicate de sodium;;100;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);100 g (1 gros morceau)
+Sulfure de sodium;;250;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);250 g
+Chromate de sodium;;500;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);500 g
+Bromure de sodium;;500;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);500 g
+Fluorure de sodium;;700;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);700 g
+Ethanoate de sodium;;1.750;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1,750 kg
+Sodium formiate;;1;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1 kg (morceaux)
+Sodium benzoate;;1;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1 kg
+Carbonate de sodium anhydre;;600;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);600 g + 100 g
+Sodium nitrite;;1;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);1 kg
+Sodium nitrate;;5.5;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);5,5 kg
+Tri-sodium phosphate;;4;Labo Chimie;Armoire n°2 ventilée solide (partie gauche);4 kg
+Bleu patenté (poudre);;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g
+Liqueur de Fehling réactif A;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 mL + 100 mL 1L + 0,5L armoire 5
+Vanille Vahiné;;1;Labo Chimie;Armoire n°2 ventilée solide (partie droite);1 petit flacon
+Colorant alimentaire jaune, rouge, bleu, vert fournisseur;;60;Labo Chimie;Armoire n°2 ventilée solide (partie droite);"J, R, B : 60 mL ; V : 120 mL"
+Colorant alimentaire commerce;;12;Labo Chimie;Armoire n°2 ventilée solide (partie droite);J, R, B : 12 mL
+Carmin indigo;;10;Labo Chimie;Armoire n°2 ventilée solide (partie droite);10 g + 3 g
+Indigo;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g + 25 g + 10 g
+Bleu brillant en solution;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 mL
+Bleu brillant solide;;25;Labo Chimie;Armoire n°2 ventilée solide (partie droite);25 g
+Bleu de méthylène en solution;;300;Labo Chimie;Armoire n°2 ventilée solide (partie droite);300 mL
+Bleu de méthylène solide;;20;Labo Chimie;Armoire n°2 ventilée solide (partie droite);20 g
+Bleu de méthylène phéniqué;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 mL + 50 mL + 25 mL
+Bleu de bromothymol;;25;Labo Chimie;Armoire n°2 ventilée solide (partie droite);25 g
+Bleu de bromophénol;;5;Labo Chimie;Armoire n°2 ventilée solide (partie droite);5 g
+Bleu de thymol 0,04%;;150;Labo Chimie;Armoire n°2 ventilée solide (partie droite);150 mL + 4 flacons compte-goutte
+BBT à 0,02%;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 mL
+BBT dans éthanol à 3.10^{-4} mol/L;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 mL
+BBT forme acide;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 mL
+Vert de bromocrésol solide;;20;Labo Chimie;Armoire n°2 ventilée solide (partie droite);20 g
+Vert de bromocrésol 0,02%;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 mL + 10 mL
+Carmin alune;;125;Labo Chimie;Armoire n°2 ventilée solide (partie droite);125 mL
+Rouge de méthyle;;25;Labo Chimie;Armoire n°2 ventilée solide (partie droite);25 g + 10 g
+Rouge de crésol 0,02%;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 mL
+Rouge de méthyl à 0,02%;;150;Labo Chimie;Armoire n°2 ventilée solide (partie droite);150 mL
+Eosine jaunâtre;;25;Labo Chimie;Armoire n°2 ventilée solide (partie droite);25 g
+Orange de méthyle;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g + 30 g + 20 g
+Luminol;;2;Labo Chimie;Armoire n°2 ventilée solide (partie droite);2 g
+2,4-DNPH;;15;Labo Chimie;Armoire n°2 ventilée solide (partie droite);15 g + 10 g
+Hélianthine;;20;Labo Chimie;Armoire n°2 ventilée solide (partie droite);20 g
+Cochenille en poudre;;10;Labo Chimie;Armoire n°2 ventilée solide (partie droite);10 g
+Orthophénanthroline monohydraté;;15;Labo Chimie;Armoire n°2 ventilée solide (partie droite);15 g + 10 g + 5 g
+Fluorescéine hydrologique;;15;Labo Chimie;Armoire n°2 ventilée solide (partie droite);15 g + 20 g
+Fluorescéine 1%;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 mL
+Fluorescéine 0,1%;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 mL
+Phénolphtaléine teinture 1%;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 mL
+Phénolphtaléine solide;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g Interdit
+Noir ériochrome T;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g
+Solution NET;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 mL + 50 mL + 20 mL
+Rouge compo;;5;Labo Chimie;Armoire n°2 ventilée solide (partie droite);5 g
+Acide fumarique;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 g
+Acide maléique;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 g
+Acide salicylique;;300;Labo Chimie;Armoire n°2 ventilée solide (partie droite);300 g
+Acide oxalique;;2;Labo Chimie;Armoire n°2 ventilée solide (partie droite);2 kg + 100 g
+Allantoïne;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g + un fond
+EDTA;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g + 150 g
+Acide L(+) ascorbique;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 g
+Acide aspartique DL pur;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g
+Acide sulfamique;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g + 100 g
+Acide malonique;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g
+Acide citrique monohydraté;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g
+Acide benzoïque;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g + 300 g
+Acide orthophtalique;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 g
+Acide Sulfanilique;;30;Labo Chimie;Armoire n°2 ventilée solide (partie droite);30 g
+Phénylalanine DL;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g
+Urée purifiée;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g + 100 g
+Vanillin 99 %;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g
+4 nitroaniline;;50;Labo Chimie;Armoire n°2 ventilée solide (partie droite);50 g
+Naphtaline;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 g
+Glycine;;1;Labo Chimie;Armoire n°2 ventilée solide (partie droite);1 kg
+Benzoïne;;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 g
+Benzoyle péroxyde (humidifié à 22%);;200;Labo Chimie;Armoire n°2 ventilée solide (partie droite);200 g
+1-Naphtol;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 g
+Anhydride phtalique;;500;Labo Chimie;Armoire n°2 ventilée solide (partie droite);500 g + 300 g
+2- Naphtol;;1;Labo Chimie;Armoire n°2 ventilée solide (partie droite);1 kg
+4-aminophénol ou Para aminophénol;;1;Labo Chimie;Armoire n°2 ventilée solide (partie droite);1 kg + 500 g
+Mélange Urée Allantoïne;;100;Labo Chimie;Armoire n°2 ventilée solide (partie droite);100 g
+L(-) Phénylalanine;;20;Labo Chimie;Armoire n°2 ventilée solide (partie droite);20 g
+Hydroxyde de sodium 1/9N (Soude Dornic);;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1 L
+NaOH à 30%;;1.8;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1,8 L
+NaOH à 1 mol/L;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);500 mL
+Sodium (métal);;3;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);3 pots
+Sodium silicate;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1L
+Iode bisublimé paillettes;;5;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);5 g
+Iode bisublimé bille;;250;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);250 g + 10 g
+Liquide de lugol;;15;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);15 mL
+Alcool iodé à 1%;;100;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);100 mL
+Iodoéthane;;50;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);50 mL
+Brome pur;;50;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);50 mL
+Chloro-2-méthyl-2-propane;;250;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);250mL
+Divers solutions iode;;;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);
+Ethoxy-éthane;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);500 mL
+Ether de pétrole 40-65°C;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1L + 0,7 L
+Pétrole lampant;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1 L
+Réactif de Nessler;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);500 mL
+Essence à la terrebenthine;;200;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);200 mL
+Benzaldéhyde;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1 L + 500 mL
+Propanone (acétone);;1.5;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1,5 L + 1L + 200 mL
+Butanone 2;;800;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);800 mL
+Méthanal à 30%;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);500 mL
+Acétone commerce;;;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);Fond de bouteille
+Ammoniaque 32%;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1 L
+Ammoniaque 30%;;50;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);50 mL
+Ammoniaque 1 mol/L;;300;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);300 mL
+Ammoniaque Commerce;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie gauche);1 L
+Cyclohexane;;2.5;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);2,5 L
+Cyclohexène;;200;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);200 mL
+n-Hexane;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L
+Limonène R(+);;50;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);50 mL
+Heptane;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);500 mL + 500 mL
+n-Pentane;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L + 500 mL
+2-méthylbut-2-ène;;50;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);50 mL
+Alcool polyvinylique;;250;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);250 g
+Méthanol dénaturé;;250;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);250 mL + 250 mL
+Butan-1-ol;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);500 mL + 500 mL
+Butan-2-ol;;800;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);800 mL + 800 mL
+Ethanol dénaturé 95%;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L + 200 mL
+Alcool à bruler;;2;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);2 * 1 L + 500 mL
+Alcool ménager (pomme);;2;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);2 * 1 L
+Alcool n-butylique;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);500 mL
+Alcool benzylique;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L + 100 mL
+Hexanol 1 pur;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);500 mL
+Propan-1-ol;;700;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);700 mL
+Propan-2-ol;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1L
+Eugénol;;200;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);200 mL + 150 mL
+2-méthylpropan-2-ol;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L
+2-méthylpropan-1-ol;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L
+Glycérol ou Propan-1,2,3-triol;;1;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1 L + 1 L + 400 mL
+Alcool isamylique primaire;;500;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);500 mL + 200 mL
+Butanone;;2;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);2 L
+(+/-) linalol;;800;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);800 mL + 200 mL
+Dichlorométhane;;1.5;Labo Chimie;Armoire n°3 ventilée liquide (partie droite);1,5 L
+Acide méthanoïque 85%;;300;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);300 mL
+Acide méthanoïque à 0,1 mol/L;;500;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);500 mL
+Acide salicylique saturé (scène de crime);;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Acide butanoïque;;250;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);250 mL
+Acide n-butyrique;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Anhydride acétique;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+L(+) acide lactique;;700;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);700 mL
+Styrène monomère stabilisé (solide);;;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);(solide) ?
+Aniline;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Nitrobenzène;;125;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);125 mL
+Pyridine;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Toluène pur;;500;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);500 mL
+Ethylamine à 72%;;500;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);500 mL
+Ethylènediamine;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Diméthylamine;;400;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);400 mL
+Triméthylamine;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L
+Ethyle éthanoate;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 L + 400 mL + 100 mL
+Linalyle éthanoate;;400;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);400 mL + 400 mL + 100 mL
+Butyle éthanoate;;300;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);300 mL
+Ecoflam;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie gauche);1 boite
+Acide acétique 1 mol/L;;500;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);500 mL
+Acide acétique 99%;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);1 L + 300 mL
+Ampoule acide éthanoïque à 0,1 mol/L;;2;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);
+Acide chlorhydrique 32%;;800;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);800 mL
+Acide chlorhydrique 1 mol/L;;500;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);500 mL
+Acide sulfurique 95%;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);1 L + 500 mL
+Acide sulfurique 1 mol/L;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);1 L
+Acide sulfurique 0,5 mol/L;;200;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);200 mL
+Acide nitrique 1 mol/L;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);1 L + 50 mL
+Acide nitrique technique 58% (vieux);;300;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);300 mL
+Acide orthophosphorique 85%;;1;Labo Chimie;Armoire n°4 ventilée liquide (partie droite);1 L
+Liqueur de Felhing réactif A;;1;Labo Chimie;Armoire n°5 ventilée liquide;1 L + 0,5 L
+Liqueur de Felhing réactif B;;1;Labo Chimie;Armoire n°5 ventilée liquide;1 L + 0,5 L
+Réactifs test des ions;;;Labo Chimie;Armoire n°5 ventilée liquide;Flacons compte-gouttes
+Sulfate de Cuivre 1 mol/L;;100;Labo Chimie;Armoire n°5 ventilée liquide;100 mL
+Sulfate de Cuivre 0,1 mol/L;;500;Labo Chimie;Armoire n°5 ventilée liquide;500 mL
+Sulfate de Cuivre 0,01 mol/L;;900;Labo Chimie;Armoire n°5 ventilée liquide;900 mL
+Acide Sulfurique ~1mol/L;;500;Labo Chimie;Armoire n°5 ventilée liquide;500 mL
+Bleu Patenté 0,005 g/L;;2;Labo Chimie;Armoire n°5 ventilée liquide;2*1 L
+Eau de Chaux;;3;Labo Chimie;Armoire n°5 ventilée liquide;3 L + 500 mL
+Chlorure de Sodium saturé;;3;Labo Chimie;Armoire n°5 ventilée liquide;3 L + 1 L
+Sulfate de Sodium 1 mol/L;;3;Labo Chimie;Armoire n°5 ventilée liquide;3 L + 1 L
+
+</script>
+<script>
+/* ================== CODE DE L'OUTIL (rien à modifier) ================== */
+/* L'inventaire est dans le bloc <script id="csvdata"> ci-dessus.
+   Pour mettre à jour l'inventaire : remplacez le contenu de ce bloc
+   par un nouveau CSV exporté au même format (séparateur ";"). */
+
+/* ---------- Photos intégrées éventuelles (optionnel) ---------- */
+const PHOTOS = (() => {
+  const el = document.getElementById("photodata");
+  if (!el) return {};
+  try { return JSON.parse(el.textContent.trim() || "{}"); } catch (e) { return {}; }
+})();
+
+const csv = document.getElementById("csvdata").textContent.trim();
+
+function parseCSV(text) {
+  const rows = []; let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"' && text[i+1] === '"') { field += '"'; i++; }
+      else if (ch === '"') q = false;
+      else field += ch;
+    } else {
+      if (ch === '"') q = true;
+      else if (ch === ";") { row.push(field); field = ""; }
+      else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (ch !== "\r") field += ch;
+    }
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+const rows = parseCSV(csv);
+const ROOMS = [];
+const rooms = new Map(); // salle -> Map(armoire -> items)
+for (let i = 1; i < rows.length; i++) {
+  const [designation, , quantite, salle, armoire, commentaire] = rows[i];
+  if (!designation || !salle || !armoire) continue;
+  if (!rooms.has(salle)) { rooms.set(salle, new Map()); ROOMS.push(salle); }
+  const r = rooms.get(salle);
+  if (!r.has(armoire)) r.set(armoire, []);
+  r.get(armoire).push({ d: designation.trim(), q: (quantite||"").trim(), c: (commentaire||"").trim() });
+}
+
+const ROOM_STYLE = {
+  "Labo physique":               { col: "#0f766e", nom: "Labo physique" },
+  "Salle 204":                   { col: "#1d4ed8", nom: "Salle 204" },
+  "Salle 202":                   { col: "#4338ca", nom: "Salle 202" },
+  "Labo photo":                  { col: "#7e22ce", nom: "Labo photo" },
+  "Labo (espace de travail)":    { col: "#b45309", nom: "Espace de travail" },
+  "Labo Chimie":                 { col: "#b91c1c", nom: "Labo Chimie" }
+};
+function styleOf(salle) { return ROOM_STYLE[salle] || { col: "#475569", nom: salle }; }
+
+function shortLabel(a) {
+  if (a === "Armoire n°5 ventilée liquide") return "V5 L";
+  let m = a.match(/^Armoire n°(\d+) ventilée (solide|liquide) \(partie (gauche|droite)\)$/);
+  if (m) return "V" + m[1] + " " + (m[2][0] === "s" ? "S" : "L") + "-" + (m[3] === "gauche" ? "G" : "D");
+  if (a === "Armoire derrière la porte labo") return "Porte";
+  return a;
+}
+function slug(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/(^-|-$)/g,""); }
+
+/* ---------- Construction du plan (SVG) ---------- */
+const svg = document.getElementById("plan");
+const BW = 108, BH = 46, GAP = 10, PADX = 16, PADY = 34, W = 980;
+let items = [];
+ROOMS.forEach(salle => rooms.get(salle).forEach((it, a) => items.push({ salle, a, it })));
+
+let y = 8;
+ROOMS.forEach(salle => {
+  const st = styleOf(salle);
+  const armList = [...rooms.get(salle).entries()];
+  const perRow = Math.floor((W - 2*PADX + GAP) / (BW + GAP));
+  const nRows = Math.ceil(armList.length / perRow);
+  const bandH = PADY + nRows * (BH + GAP) + 6;
+  // fond de zone
+  const bg = document.createElementNS("http://www.w3.org/2000/svg","rect");
+  bg.setAttribute("x", 4); bg.setAttribute("y", y);
+  bg.setAttribute("width", W - 8); bg.setAttribute("height", bandH);
+  bg.setAttribute("rx", 10); bg.setAttribute("fill", st.col + "14");
+  bg.setAttribute("stroke", st.col); bg.setAttribute("stroke-width", 1.5);
+  svg.appendChild(bg);
+  const lab = document.createElementNS("http://www.w3.org/2000/svg","text");
+  lab.setAttribute("x", PADX); lab.setAttribute("y", y + 22);
+  lab.setAttribute("class", "roomLabel"); lab.setAttribute("fill", st.col);
+  lab.textContent = st.nom + "  —  " + armList.length + " armoires";
+  svg.appendChild(lab);
+  armList.forEach(([a, it], idx) => {
+    const col = idx % perRow, rw = Math.floor(idx / perRow);
+    const x = PADX + col * (BW + GAP), by = y + PADY + rw * (BH + GAP);
+    const g = document.createElementNS("http://www.w3.org/2000/svg","g");
+    const r = document.createElementNS("http://www.w3.org/2000/svg","rect");
+    r.setAttribute("x", x); r.setAttribute("y", by);
+    r.setAttribute("width", BW); r.setAttribute("height", BH);
+    r.setAttribute("rx", 7); r.setAttribute("class", "arm");
+    r.setAttribute("fill", st.col); r.setAttribute("stroke", st.col);
+    r.dataset.key = salle + "|" + a;
+    const t = document.createElementNS("http://www.w3.org/2000/svg","text");
+    t.setAttribute("x", x + BW/2); t.setAttribute("y", by + BH/2 + 4);
+    t.setAttribute("text-anchor","middle"); t.setAttribute("fill","#fff");
+    t.setAttribute("font-weight","bold"); t.setAttribute("font-size","13");
+    t.setAttribute("pointer-events","none");
+    t.textContent = shortLabel(a);
+    const n = document.createElementNS("http://www.w3.org/2000/svg","text");
+    n.setAttribute("x", x + BW - 6); n.setAttribute("y", by + 14);
+    n.setAttribute("text-anchor","end"); n.setAttribute("fill","rgba(255,255,255,.85)");
+    n.setAttribute("font-size","10"); n.setAttribute("pointer-events","none");
+    n.textContent = it.length;
+    g.appendChild(r); g.appendChild(t); g.appendChild(n);
+    g.addEventListener("click", () => select(salle, a, r));
+    svg.appendChild(g);
+  });
+  y += bandH + 12;
+});
+svg.setAttribute("viewBox", "0 0 " + W + " " + (y + 4));
+
+/* légende */
+const legend = document.getElementById("legend");
+legend.innerHTML = ROOMS.map(s => {
+  const st = styleOf(s);
+  return '<span style="display:inline-block;margin:0 14px 4px 0"><span class="lg" style="background:'+st.col+'"></span>' + st.nom + '</span>';
+}).join("");
+
+document.getElementById("stats").textContent = items.length + " emplacements · " + items.reduce((s, e) => s + e.it.length, 0) + " articles répertoriés";
+
+/* ---------- Fiche armoire ---------- */
+let current = null;
+function select(salle, a, el) {
+  document.querySelectorAll(".arm.selected").forEach(e => e.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  current = { salle, a };
+  const it = rooms.get(salle).get(a);
+  document.getElementById("armTitle").textContent = styleOf(salle).nom + " — " + a;
+  const photoKey = slug(salle) + "_" + slug(a);
+  const photoFile = photoKey + ".jpg";
+  if (PHOTOS[photoKey]) {
+    document.getElementById("photo").innerHTML = '<img src="' + PHOTOS[photoKey] + '" alt="Contenu de l\'armoire">';
+  } else {
+    document.getElementById("photo").innerHTML =
+      '<img src="' + photoFile + '" alt="Contenu de l\'armoire" ' +
+      'onerror="this.onerror=null;this.parentNode.textContent=\'' + "📷 Photo à prendre — placez « " + photoFile + " » dans le même dossier que ce fichier HTML." + '\'">';
+  }
+  document.getElementById("desc").textContent = it.length + " article" + (it.length > 1 ? "s" : "") + " répertorié" + (it.length > 1 ? "s" : "") + " dans cette armoire.";
+  document.getElementById("desc").classList.remove("empty");
+  document.getElementById("liste").innerHTML =
+    '<table>' + it.map(x =>
+      "<tr><td>" + x.d + "</td><td class='q'>" + (x.q ? "× " + x.q : "") + "</td></tr>"
+    ).join("") + "</table>";
+  document.getElementById("meta").textContent = "";
+}
+
+/* ---------- Recherche ---------- */
+function norm(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+const searchInput = document.getElementById("search");
+searchInput.addEventListener("input", () => {
+  const q = norm(searchInput.value.trim());
+  document.querySelectorAll(".arm").forEach(e => e.classList.remove("hit"));
+  const liste = document.getElementById("liste");
+  if (!q) { if (current) select(current.salle, current.a, null); return; }
+  const results = [];
+  items.forEach(e => {
+    const inName = norm(styleOf(e.salle).nom).includes(q) || norm(e.a).includes(q);
+    const matches = e.it.filter(x => norm(x.d).includes(q) || (x.c && norm(x.c).includes(q)));
+    if (matches.length) {
+      results.push({ e, matches });
+      const el = document.querySelector('[data-key="' + CSS.escape(e.salle + "|" + e.a) + '"]');
+      if (el) el.classList.add("hit");
+    } else if (inName) {
+      const el = document.querySelector('[data-key="' + CSS.escape(e.salle + "|" + e.a) + '"]');
+      if (el) el.classList.add("hit");
+    }
+  });
+  const rawQ = searchInput.value.trim();
+  document.getElementById("armTitle").textContent = results.length ? "Résultats de recherche — " + rawQ : "Aucun résultat pour « " + rawQ + " »";
+  document.getElementById("desc").textContent = "";
+  document.getElementById("photo").textContent = "📷";
+  document.getElementById("meta").textContent = results.reduce((s, r) => s + r.matches.length, 0) + " article(s) trouvé(s) dans " + results.length + " armoire(s).";
+  liste.innerHTML = '<table>' + results.map(r =>
+    r.matches.map(x =>
+      "<tr><td>" + x.d + (x.q ? " × " + x.q : "") + "</td><td class='q'>" + shortLabel(r.e.a) + "</td></tr>" +
+      "<tr><td colspan='2' class='c'>" + styleOf(r.e.salle).nom + " — " + r.e.a + "</td></tr>"
+    ).join("")
+  ).join("") + "</table>";
+});
+/* ---------- Zoom sur la photo ---------- */
+const zoomOverlay = document.createElement("div");
+zoomOverlay.id = "zoomOverlay";
+zoomOverlay.innerHTML = '<img alt="Aperçu"><div class="zl">Molette = zoom · glisser = déplacer · double-clic = réinitialiser · Échap = fermer</div>';
+document.body.appendChild(zoomOverlay);
+const zoomImg = zoomOverlay.querySelector("img");
+let zScale = 1, zX = 0, zY = 0, dragging = false, lastX = 0, lastY = 0;
+
+function applyZoom() { zoomImg.style.transform = "translate(" + zX + "px," + zY + "px) scale(" + zScale + ")"; }
+function resetZoom() { zScale = 1; zX = 0; zY = 0; applyZoom(); }
+
+document.getElementById("photo").addEventListener("click", e => {
+  const img = e.target.closest("img");
+  if (!img) return;
+  zoomImg.src = img.src;
+  resetZoom();
+  zoomOverlay.style.display = "flex";
+});
+zoomOverlay.addEventListener("wheel", e => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  zScale = Math.min(Math.max(zScale * factor, 0.2), 12);
+  applyZoom();
+}, { passive: false });
+zoomOverlay.addEventListener("mousedown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  zX += e.clientX - lastX; zY += e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  applyZoom();
+});
+window.addEventListener("mouseup", () => dragging = false);
+zoomImg.addEventListener("dblclick", resetZoom);
+zoomOverlay.addEventListener("click", e => { if (e.target === zoomOverlay) zoomOverlay.style.display = "none"; });
+window.addEventListener("keydown", e => { if (e.key === "Escape") zoomOverlay.style.display = "none"; });
+</script>
+</body>
+</html>
